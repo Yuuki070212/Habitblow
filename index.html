@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HabitFlow</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HabitFlow" />
+  <meta name="theme-color" id="metaThemeColor" content="#F4F4F5" />
+  <link rel="apple-touch-icon" id="appleTouchIcon" sizes="180x180" href="" />
+  <link rel="icon" id="faviconIcon" type="image/png" href="" />
+  <link rel="manifest" id="appManifest" href="" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #F4F4F5;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #E4E4E7;
+      --border-card: rgba(24, 24, 27, 0.14);
+      --accent: #09090B;
+      --accent-fg: #FFFFFF;
+      --accent-soft: rgba(9, 9, 11, 0.08);
+      --accent-border: rgba(9, 9, 11, 0.32);
+      --btn-main: #09090B;
+      --btn-main-fg: #FFFFFF;
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+    * { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    html, body { overscroll-behavior-y: none; -webkit-text-size-adjust: 100%; }
+    body {
+      font-family: 'Inter', 'Hiragino Maru Gothic ProN', 'Noto Sans JP', sans-serif;
+      background-color: var(--bg-page);
+      padding-bottom: calc(5.2rem + var(--sab));
+      user-select: none; -webkit-user-select: none;
+    }
+    input, textarea, select, .selectable { user-select: text; -webkit-user-select: text; }
+    .app-header { padding-top: var(--sat); }
+    .app-nav { padding-bottom: var(--sab); height: calc(4rem + var(--sab)); }
+    .modal-sheet { padding-bottom: calc(1.25rem + var(--sab)); }
+    .t-card { background-color: var(--bg-card); border-color: var(--border-card); }
+    .t-btn { background-color: var(--btn-main); color: var(--btn-main-fg); }
+    .t-acc { color: var(--accent); }
+    .t-acc-bg { background-color: var(--accent); color: var(--accent-fg); }
+    .t-acc-soft { background-color: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .nowrap { white-space: nowrap; word-break: keep-all; flex-shrink: 0; }
+    input[type="range"].tone-slider {
+      -webkit-appearance: none; appearance: none; height: 8px; border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-soft) 0%, var(--accent) 100%);
+    }
+    input[type="range"].tone-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%;
+      background: #FFF; border: 2.5px solid var(--accent); box-shadow: 0 2px 6px rgba(0,0,0,0.25); cursor: pointer;
+    }
+    #treeViewport {
+      touch-action: none; background-color: #090A0D;
+      background-image: linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .mc-node { will-change: transform; transition: box-shadow 0.2s, border-color 0.2s; }
+    .mc-on { background: linear-gradient(135deg, #1D2026 0%, #101114 100%); border: 1.5px solid var(--accent); box-shadow: 0 0 18px var(--accent-soft); color: #F5F5F7; }
+    .mc-off { background: linear-gradient(180deg, #16181D 0%, #0F1013 100%); border: 1.5px solid #2C303A; color: #9CA3AF; }
+  </style>
+</head>
+<body class="min-h-screen text-stone-800 dark:text-stone-100 transition-colors duration-200">
+
+  <!-- ヘッダー（静的SVGアイコン内蔵で即座に表示・反応） -->
+  <header class="app-header sticky top-0 z-30 bg-[var(--bg-page)]/92 backdrop-blur-md border-b border-[var(--border-card)]">
+    <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-2xl t-btn font-bold text-sm flex items-center justify-center shrink-0">H</div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-bold tracking-tight leading-none truncate">HabitFlow</h1>
+          <p class="text-[11px] text-stone-500 dark:text-stone-400 mt-1 truncate">習慣・目標・ペア共有</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" data-act="tab" data-tab="rewards" class="nowrap px-3 h-9 rounded-2xl t-card border text-xs font-bold flex items-center gap-1.5 active:scale-95 transition">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="t-acc"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span id="hdrPts" class="tabular-nums">0</span><span class="text-[10px] text-stone-400">pt</span>
+        </button>
+        <button type="button" data-act="open-palette" aria-label="カラー・濃淡" class="w-9 h-9 rounded-2xl t-card border t-acc flex items-center justify-center active:scale-95 transition">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/></svg>
+        </button>
+        <button type="button" data-act="toggle-theme" id="btnTheme" aria-label="明暗切替" class="w-9 h-9 rounded-2xl t-card border text-stone-700 dark:text-stone-200 flex items-center justify-center active:scale-95 transition">
+          <svg id="icThemeMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg id="icThemeSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="hidden"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <button type="button" data-act="open-settings" aria-label="設定" class="w-9 h-9 rounded-2xl t-card border text-stone-600 dark:text-stone-300 flex items-center justify-center active:scale-95 transition">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- トースト通知 -->
+  <div id="toast" style="top: calc(4.2rem + var(--sat));" class="fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastTxt" class="bg-stone-900 text-stone-100 border border-stone-700 text-xs font-medium px-4 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <!-- 最小化タイマーバー -->
+  <div id="miniTimerBar" style="bottom: calc(4.75rem + var(--sab));" class="hidden fixed left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md bg-stone-900 text-stone-100 border border-stone-700 rounded-2xl px-4 py-2.5 shadow-xl flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shrink-0"></span>
+      <span id="miniTmHabit" class="text-xs font-semibold truncate">計測中</span>
+      <span id="miniTmTime" class="text-sm font-mono font-bold t-acc">00:00</span>
+    </div>
+    <button type="button" data-act="open-timer" class="nowrap px-3 py-1.5 rounded-xl t-btn text-xs font-bold">開く</button>
+  </div>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- 1. ホーム -->
+    <section id="view-home" class="space-y-4">
+      <div id="pinnedGoalBox"></div>
+
+      <!-- 今日の歩数 -->
+      <div class="t-card rounded-3xl p-4 border space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="t-acc shrink-0"><path d="M13 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM9 21l2-6 3 2v4M14 13l-2-4-3 2-2 3M14 9l3 2 2-1"/></svg>
+            <span class="text-xs font-bold nowrap">今日の歩数</span>
+            <button type="button" data-act="quick-steps" class="nowrap text-[11px] font-bold px-2.5 py-1 rounded-xl t-acc-soft border active:scale-95 transition">+1,000歩</button>
+          </div>
+          <div class="text-xs font-semibold tabular-nums nowrap">
+            <span id="stepNow" class="t-acc text-sm font-bold">0</span>
+            <span class="text-stone-400"> / <span id="stepGoal">8,000</span> 歩</span>
+          </div>
+        </div>
+        <div class="w-full h-2 rounded-full bg-stone-200/70 dark:bg-stone-800 overflow-hidden">
+          <div id="stepBar" class="h-full bg-[var(--accent)] rounded-full transition-all duration-300" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- 3カラム統計 -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="t-card rounded-3xl p-3.5 border">
+          <div class="text-[11px] font-semibold text-stone-500 dark:text-stone-400 nowrap">連続記録</div>
+          <div class="mt-1.5 tabular-nums nowrap"><span id="stStreak" class="text-2xl font-bold">0</span><span class="text-xs text-stone-400 ml-1">日</span></div>
+        </div>
+        <div class="t-card rounded-3xl p-3.5 border">
+          <div class="text-[11px] font-semibold text-stone-500 dark:text-stone-400 nowrap">今週の合計</div>
+          <div class="mt-1.5 tabular-nums nowrap"><span id="stWeek" class="text-2xl font-bold text-[#4D7C6B] dark:text-[#6FA893]">0</span><span class="text-xs text-stone-400 ml-1">分</span></div>
+        </div>
+        <div class="t-card rounded-3xl p-3.5 border">
+          <div class="text-[11px] font-semibold text-stone-500 dark:text-stone-400 nowrap">今日の達成</div>
+          <div class="mt-1.5 tabular-nums nowrap"><span id="stDone" class="text-2xl font-bold">0</span><span id="stTotal" class="text-xs text-stone-400 ml-1">/ 0</span></div>
+        </div>
+      </div>
+
+      <!-- アクションボタン -->
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" data-act="open-timer" class="h-12 rounded-2xl t-card border font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition nowrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="t-acc"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          <span>タイマー計測</span>
+        </button>
+        <button type="button" data-act="open-habit" class="h-12 rounded-2xl t-btn font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition nowrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>習慣を追加</span>
+        </button>
+      </div>
+
+      <!-- マイ習慣 -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-bold tracking-wide text-stone-600 dark:text-stone-300 nowrap">マイ習慣</h2>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" data-act="open-album" data-hid="shared" class="nowrap text-xs font-bold t-acc active:scale-95 transition">共有アルバム</button>
+            <span class="text-stone-300 dark:text-stone-700">|</span>
+            <button type="button" data-act="open-album" data-hid="all" class="nowrap text-xs font-semibold text-stone-600 dark:text-stone-300 active:scale-95 transition">全アルバム</button>
+          </div>
+        </div>
+        <div id="habitList" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 履歴・アルバム・継続マップ -->
+      <div class="t-card rounded-3xl border overflow-hidden">
+        <div class="p-3.5 border-b border-[var(--border-card)] flex items-center justify-between gap-2">
+          <h2 class="text-xs font-bold nowrap">履歴・アルバム</h2>
+          <div class="inline-flex rounded-2xl bg-stone-100 dark:bg-stone-900 p-1 text-xs font-bold shrink-0">
+            <button type="button" data-act="subview" data-sub="logs" id="btnSubLogs" class="nowrap px-2.5 py-1 rounded-xl t-card text-stone-900 dark:text-stone-100">感想ログ</button>
+            <button type="button" data-act="subview" data-sub="album" id="btnSubAlbum" class="nowrap px-2.5 py-1 rounded-xl text-stone-500 dark:text-stone-400">アルバム</button>
+            <button type="button" data-act="subview" data-sub="map" id="btnSubMap" class="nowrap px-2.5 py-1 rounded-xl text-stone-500 dark:text-stone-400">継続マップ</button>
+          </div>
+        </div>
+        <div id="subLogs" class="p-3.5 space-y-2.5 max-h-96 overflow-y-auto"></div>
+        <div id="subAlbum" class="p-3.5 hidden space-y-3"></div>
+        <div id="subMap" class="p-4 hidden"></div>
+      </div>
+    </section>
+
+    <!-- 2. カレンダー -->
+    <section id="view-calendar" class="hidden space-y-4">
+      <div class="t-card rounded-3xl border p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 id="calTitle" class="text-sm font-bold">2026年 12月</h2>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-act="cal-nav" data-dir="-1" class="w-8 h-8 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center active:scale-95">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <button type="button" data-act="cal-today" class="nowrap px-3 h-8 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-bold active:scale-95">今日</button>
+            <button type="button" data-act="cal-nav" data-dir="1" class="w-8 h-8 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center active:scale-95">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="calLegend" class="flex flex-wrap gap-1.5"></div>
+        <div class="grid grid-cols-7 text-center text-[11px] font-bold text-stone-400">
+          <div class="text-rose-400">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div class="text-sky-500">土</div>
+        </div>
+        <div id="calGrid" class="grid grid-cols-7 gap-1"></div>
+      </div>
+      <div id="calDetail" class="t-card rounded-3xl border p-4 space-y-3"></div>
+    </section>
+
+    <!-- 3. 目標（白ベース＋黒文字・テーマカラー連動） -->
+    <section id="view-goals" class="hidden space-y-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="text-sm font-bold text-stone-950 dark:text-stone-100 truncate">目標設計</h2>
+          <p class="text-[11px] text-stone-500 dark:text-stone-400 truncate">リストと実績ツリーを切替</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="inline-flex rounded-2xl bg-white dark:bg-stone-900 border border-[var(--border-card)] p-1 text-xs font-bold shrink-0">
+            <button type="button" data-act="goal-mode" data-mode="list" id="btnGoalModeList" class="nowrap px-3 py-1.5 rounded-xl bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-100 border-b-2 border-[var(--accent)] transition">リスト</button>
+            <button type="button" data-act="goal-mode" data-mode="tree" id="btnGoalModeTree" class="nowrap px-3 py-1.5 rounded-xl text-stone-600 dark:text-stone-400 transition">ツリー</button>
+          </div>
+          <button type="button" data-act="open-major" class="nowrap px-3 h-9 rounded-2xl t-btn text-xs font-bold active:scale-95 transition">+ 大目標</button>
+        </div>
+      </div>
+      <div id="goalsList" class="space-y-4"></div>
+      <div id="goalsTreeWrap" class="hidden space-y-2.5">
+        <div id="treeViewport" class="relative w-full h-[62vh] min-h-[400px] rounded-3xl border border-stone-800 overflow-hidden cursor-grab active:cursor-grabbing">
+          <div id="treeStage" class="absolute top-0 left-0 origin-top-left">
+            <svg id="treeSvg" class="absolute top-0 left-0 pointer-events-none overflow-visible"></svg>
+            <div id="treeNodes" class="relative"></div>
+          </div>
+          <div class="absolute top-3 left-3 pointer-events-none bg-stone-950/85 border border-stone-800 text-stone-300 text-[10px] px-3 py-1.5 rounded-full">
+            ドラッグで慣性移動 / タップで達成切替
+          </div>
+          <div class="absolute bottom-3 right-3 flex items-center gap-1.5 bg-stone-950/90 border border-stone-800 p-1.5 rounded-2xl">
+            <button type="button" data-act="tree-zoom" data-z="-0.2" class="w-8 h-8 rounded-xl bg-stone-900 text-stone-200 font-bold text-sm">−</button>
+            <button type="button" data-act="tree-reset" class="nowrap px-2.5 h-8 rounded-xl bg-stone-900 t-acc font-semibold text-[11px]">全体表示</button>
+            <button type="button" data-act="tree-zoom" data-z="0.2" class="w-8 h-8 rounded-xl bg-stone-900 text-stone-200 font-bold text-sm">+</button>
+          </div>
+        </div>
+        <div id="treeInspector" class="t-card rounded-3xl border p-3.5">
+          <p class="text-xs text-stone-500 text-center">ノードをタップすると達成切替・配下目標の追加ができます</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ご褒美＆ペア共有 -->
+    <section id="view-rewards" class="hidden space-y-4">
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-stone-200/70 dark:bg-stone-900">
+        <button type="button" data-act="wallet-mode" data-mode="pair" id="btnWalletPair" class="nowrap h-10 rounded-xl t-card t-acc text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <span>ふたりで共有</span>
+        </button>
+        <button type="button" data-act="wallet-mode" data-mode="solo" id="btnWalletSolo" class="nowrap h-10 rounded-xl text-stone-600 dark:text-stone-400 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <span>個人ポイント</span>
+        </button>
+      </div>
+
+      <div id="walletCardBox"></div>
+
+      <!-- ペア共有パネル -->
+      <div id="pairSyncBox" class="t-card rounded-3xl border p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h3 class="text-xs font-bold">ペア共有・アルバム同期</h3>
+            <p class="text-[11px] text-stone-500 dark:text-stone-400 truncate">お互いのポイントと記録写真を共有できます</p>
+          </div>
+          <button type="button" data-act="open-pair-setup" class="nowrap px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-bold active:scale-95">名前設定</button>
+        </div>
+        <div class="p-3 rounded-2xl bg-stone-100/70 dark:bg-stone-900/80 border border-[var(--border-card)] space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs font-bold nowrap">共有アルバム</span>
+              <span id="sharedPhotoBadge" class="nowrap text-[10px] font-bold px-2 py-0.5 rounded-full t-acc-bg">0枚</span>
+            </div>
+            <button type="button" data-act="open-album" data-hid="shared" class="nowrap px-3 py-1.5 rounded-xl t-btn text-xs font-bold active:scale-95">アルバムを開く</button>
+          </div>
+          <div id="pairSharedPhotoStrip" class="grid grid-cols-4 gap-1.5"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-act="open-log" data-who="partner" class="nowrap h-10 px-2 rounded-2xl bg-stone-100 dark:bg-stone-800 border border-[var(--border-card)] text-xs font-bold active:scale-95" id="btnPartnerQuickLog">パートナー記録</button>
+          <button type="button" data-act="open-pair-sync" class="nowrap h-10 px-2 rounded-2xl t-btn text-xs font-bold active:scale-95">同期コード</button>
+          <button type="button" data-act="sim-partner-pts" class="nowrap h-10 px-2 rounded-2xl t-card border text-xs font-bold active:scale-95">受信テスト</button>
+        </div>
+      </div>
+
+      <!-- 段階・単発ご褒美 -->
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-bold">ご褒美リスト（段階ステップアップ）</h3>
+            <p class="text-[11px] text-stone-500 dark:text-stone-400">10ptで1,000円分 → 30ptで3,000円分のように設定可能</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-act="open-tiered-reward" class="nowrap px-3 h-9 rounded-2xl t-acc-bg text-xs font-bold active:scale-95">+ 段階ご褒美</button>
+            <button type="button" data-act="open-reward" class="nowrap px-3 h-9 rounded-2xl t-card border text-xs font-bold active:scale-95">+ 単発</button>
+          </div>
+        </div>
+        <div id="rewardsList" class="space-y-3"></div>
+      </div>
+
+      <div class="t-card rounded-3xl border p-4 space-y-2.5">
+        <h3 class="text-xs font-bold">習慣ごとのポイント還元率・貯め先</h3>
+        <div id="habitRateList" class="space-y-2"></div>
+      </div>
+
+      <div class="t-card rounded-3xl border p-4 space-y-2">
+        <h3 class="text-xs font-bold">交換履歴</h3>
+        <div id="redeemHistory" class="space-y-1.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 下部固定ナビ（静的SVG内蔵） -->
+  <nav class="app-nav fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-page)]/92 backdrop-blur-md border-t border-[var(--border-card)]">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 h-16 px-2">
+      <button type="button" data-act="tab" data-tab="home" id="nav-home" class="nowrap flex flex-col items-center justify-center gap-1 t-acc font-bold">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+        <span class="text-[10px]">ホーム</span>
+      </button>
+      <button type="button" data-act="tab" data-tab="calendar" id="nav-calendar" class="nowrap flex flex-col items-center justify-center gap-1 text-stone-400 dark:text-stone-500 font-semibold">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span class="text-[10px]">カレンダー</span>
+      </button>
+      <button type="button" data-act="tab" data-tab="goals" id="nav-goals" class="nowrap flex flex-col items-center justify-center gap-1 text-stone-400 dark:text-stone-500 font-semibold">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+        <span class="text-[10px]">目標</span>
+      </button>
+      <button type="button" data-act="tab" data-tab="rewards" id="nav-rewards" class="nowrap flex flex-col items-center justify-center gap-1 text-stone-400 dark:text-stone-500 font-semibold">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5" rx="1"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+        <span class="text-[10px]">ご褒美</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- モーダル群 -->
+  <div id="backdrop" class="fixed inset-0 z-50 bg-stone-950/65 backdrop-blur-xs hidden items-end sm:items-center justify-center p-0 sm:p-4">
+
+    <!-- カラー＆濃淡モーダル -->
+    <div id="m-palette" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold">ベースカラー・濃淡設定</h3>
+          <p class="text-[11px] text-stone-500 dark:text-stone-400">6色のカラーと濃淡（トーン）・明暗を自由に調整</p>
+        </div>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+      <div id="paletteGrid" class="grid grid-cols-2 gap-2"></div>
+      <div class="p-3.5 rounded-2xl bg-stone-100/80 dark:bg-stone-900 border border-[var(--border-card)] space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold">色の濃淡（トーン）</span>
+          <span id="paletteToneLabel" class="nowrap text-xs font-bold t-acc tabular-nums">標準 (50%)</span>
+        </div>
+        <input type="range" id="paletteToneSlider" min="0" max="100" step="1" value="50" class="tone-slider w-full" />
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-act="set-tone" data-tone="15" class="tone-preset-btn nowrap py-1.5 rounded-xl border text-xs font-bold">淡い</button>
+          <button type="button" data-act="set-tone" data-tone="50" class="tone-preset-btn nowrap py-1.5 rounded-xl border text-xs font-bold">標準</button>
+          <button type="button" data-act="set-tone" data-tone="88" class="tone-preset-btn nowrap py-1.5 rounded-xl border text-xs font-bold">濃い</button>
+        </div>
+      </div>
+      <div class="p-3 rounded-2xl bg-stone-100/80 dark:bg-stone-900 flex items-center justify-between">
+        <span class="text-xs font-bold">ダークモード切替</span>
+        <button type="button" data-act="toggle-theme" class="nowrap px-3.5 h-9 rounded-xl t-btn text-xs font-bold">ライト / ダーク切替</button>
+      </div>
+    </div>
+
+    <!-- 習慣追加・編集モーダル -->
+    <div id="m-habit" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="mHabitTitle" class="text-sm font-bold">新しい習慣を追加</h3>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+      <input type="hidden" id="fHabitId" />
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">習慣名</label>
+        <input type="text" id="fHabitName" placeholder="例：筋トレ、ストレッチ、ウォーキング" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs font-semibold text-stone-500 mb-1">記録タイプ</label>
+          <select id="fHabitType" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-2.5 text-xs font-semibold">
+            <option value="time">時間（分）</option>
+            <option value="steps">歩数（歩）</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-500 mb-1">ポイントの貯め先</label>
+          <select id="fHabitWallet" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-2.5 text-xs font-semibold">
+            <option value="pair">ふたりで共有</option>
+            <option value="solo">個人ポイント</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">アイコン</label>
+        <div id="fIconGrid" class="grid grid-cols-6 gap-1.5"></div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">カラー</label>
+        <div id="fColorGrid" class="grid grid-cols-6 gap-1.5"></div>
+      </div>
+      <div class="p-3 rounded-2xl bg-[var(--bg-page)] border border-[var(--border-card)] space-y-2">
+        <div class="text-xs font-bold t-acc">ポイント還元率</div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label id="lblUnitAmt" class="block text-[10px] font-semibold text-stone-500 mb-0.5">何分ごとに</label>
+            <input type="number" id="fUnitAmt" min="1" value="20" class="w-full h-10 rounded-xl border border-stone-200 dark:border-stone-700 t-card px-2.5 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-stone-500 mb-0.5">獲得pt</label>
+            <input type="number" id="fUnitPts" min="0" value="15" class="w-full h-10 rounded-xl border border-stone-200 dark:border-stone-700 t-card px-2.5 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-stone-500 mb-0.5">基本ボーナス</label>
+            <input type="number" id="fBasePts" min="0" value="10" class="w-full h-10 rounded-xl border border-stone-200 dark:border-stone-700 t-card px-2.5 text-sm font-semibold" />
+          </div>
+        </div>
+        <p id="fRateHint" class="text-[11px] text-stone-500"></p>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button type="button" data-act="del-habit" id="btnDelHabit" class="hidden nowrap px-4 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 font-semibold text-xs">削除</button>
+        <button type="button" data-act="save-habit" class="flex-1 h-12 rounded-2xl t-btn font-bold text-xs">保存する</button>
+      </div>
+    </div>
+
+    <!-- 記録モーダル -->
+    <div id="m-log" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">習慣を記録する</h3>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] font-semibold text-stone-500 mb-1">記録者</label>
+          <select id="fLogWho" class="w-full h-10 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-2.5 text-xs font-semibold"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-stone-500 mb-1">貯め先ウォレット</label>
+          <select id="fLogWallet" class="w-full h-10 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-2.5 text-xs font-semibold">
+            <option value="pair">ふたりで共有</option>
+            <option value="solo">個人ポイント</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">習慣</label>
+        <select id="fLogHabit" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold"></select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">日付</label>
+        <input type="date" id="fLogDate" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-medium" />
+      </div>
+      <div id="boxLogMins">
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-xs font-semibold text-stone-500">取り組んだ時間（分）</label>
+          <span id="fLogPtsBadge" class="nowrap text-xs font-bold t-acc-soft border px-2 py-0.5 rounded-lg">+0pt</span>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5 mb-2">
+          <button type="button" data-act="qmins" data-m="10" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">10分</button>
+          <button type="button" data-act="qmins" data-m="20" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">20分</button>
+          <button type="button" data-act="qmins" data-m="30" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">30分</button>
+          <button type="button" data-act="qmins" data-m="45" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">45分</button>
+          <button type="button" data-act="qmins" data-m="60" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">60分</button>
+        </div>
+        <input type="number" id="fLogMins" min="1" value="30" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+      </div>
+      <div id="boxLogSteps" class="hidden">
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-xs font-semibold text-stone-500">歩数（歩）</label>
+          <span id="fLogStepsPtsBadge" class="nowrap text-xs font-bold t-acc-soft border px-2 py-0.5 rounded-lg">+0pt</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5 mb-2">
+          <button type="button" data-act="qsteps" data-s="3000" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">3,000</button>
+          <button type="button" data-act="qsteps" data-s="5000" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">5,000</button>
+          <button type="button" data-act="qsteps" data-s="8000" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">8,000</button>
+          <button type="button" data-act="qsteps" data-s="10000" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">10,000</button>
+        </div>
+        <input type="number" id="fLogSteps" min="1" value="5000" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">コンディション・手応え</label>
+        <div id="fMoodGrid" class="grid grid-cols-2 gap-1.5"></div>
+      </div>
+      <div class="space-y-2">
+        <label class="block text-xs font-semibold text-stone-500">記録写真（1枚・大容量IndexedDB保存）</label>
+        <input type="file" id="fLogPhotoInput" accept="image/*" class="hidden" />
+        <div id="fLogPhotoEmpty">
+          <button type="button" data-act="pick-log-photo" class="w-full h-11 rounded-xl border border-dashed border-stone-300 dark:border-stone-700 bg-[var(--bg-page)] text-xs font-semibold flex items-center justify-center gap-2">
+            <span>カメラ撮影 / アルバムから1枚選択</span>
+          </button>
+        </div>
+        <div id="fLogPhotoPreviewBox" class="hidden space-y-2">
+          <div class="relative rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-700">
+            <img id="fLogPhotoImg" alt="記録写真" class="w-full max-h-44 object-cover" />
+            <div class="absolute top-2 right-2 flex gap-1.5">
+              <button type="button" data-act="pick-log-photo" class="px-2.5 py-1 rounded-lg bg-stone-900/85 text-white text-[11px] font-semibold">変更</button>
+              <button type="button" data-act="clear-log-photo" class="px-2.5 py-1 rounded-lg bg-rose-900/90 text-white text-[11px] font-semibold">削除</button>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-card)] text-xs font-semibold">
+            <input type="checkbox" id="fLogSharePhoto" checked class="w-4 h-4 rounded accent-[var(--accent)]" />
+            <span>共有アルバムにも載せる（パートナーと閲覧可能）</span>
+          </label>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">感想・メモ</label>
+        <textarea id="fLogNote" rows="2" placeholder="例：フォームを意識して集中できた。" class="w-full rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] p-3 text-sm"></textarea>
+      </div>
+      <button type="button" data-act="save-log" class="w-full h-12 rounded-2xl t-btn font-bold text-xs">記録を保存する</button>
+    </div>
+
+    <!-- タイマーモーダル -->
+    <div id="m-timer" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">タイマー計測</h3>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-act="tm-minimize" class="nowrap px-2.5 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-xs font-semibold">最小化</button>
+          <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+        </div>
+      </div>
+      <select id="fTimerHabit" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold"></select>
+      <div class="bg-stone-950 border border-stone-800 rounded-2xl p-6 text-center text-stone-100 space-y-2">
+        <div id="tmDisplay" class="text-5xl font-bold font-mono tracking-tight">00:00</div>
+        <div id="tmPts" class="inline-block text-xs font-semibold t-acc bg-white/5 border border-white/10 px-3 py-1 rounded-full">+0pt</div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" data-act="tm-toggle" id="btnTmToggle" class="h-11 rounded-xl bg-stone-900 dark:bg-stone-800 text-white font-semibold text-xs">スタート</button>
+        <button type="button" data-act="tm-reset" class="h-11 rounded-xl bg-stone-100 dark:bg-stone-900 text-xs font-semibold">リセット</button>
+      </div>
+      <div>
+        <input type="file" id="fTmPhotoInput" accept="image/*" class="hidden" />
+        <div id="fTmPhotoEmpty">
+          <button type="button" data-act="pick-tm-photo" class="w-full h-10 rounded-xl border border-dashed border-stone-300 dark:border-stone-700 text-xs font-semibold">完了時に写真を1枚添える</button>
+        </div>
+        <div id="fTmPhotoPreviewBox" class="hidden space-y-1.5">
+          <div class="relative rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-700">
+            <img id="fTmPhotoImg" alt="タイマー完了写真" class="w-full max-h-36 object-cover" />
+            <button type="button" data-act="clear-tm-photo" class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-rose-900/90 text-white text-[11px] font-semibold">削除</button>
+          </div>
+          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-card)] text-xs font-semibold">
+            <input type="checkbox" id="fTmSharePhoto" checked class="w-4 h-4 rounded accent-[var(--accent)]" />
+            <span>共有アルバムにも載せる</span>
+          </label>
+        </div>
+      </div>
+      <button type="button" data-act="tm-finish" id="btnTmFinish" class="w-full h-12 rounded-2xl t-btn font-bold text-xs">完了して記録する (+0pt)</button>
+    </div>
+
+    <!-- アルバムモーダル -->
+    <div id="m-album" class="mbox modal-sheet hidden t-card border w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 id="mAlbumTitle" class="text-sm font-bold truncate">記録アルバム</h3>
+          <p id="mAlbumSub" class="text-[11px] text-stone-500">写真をタップして詳細・メモを表示</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-act="album-select-toggle" id="btnAlbumSelectMode" class="nowrap px-3 h-8 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">選択して削除</button>
+          <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+        </div>
+      </div>
+      <div id="albumSelectBar" class="hidden p-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button type="button" data-act="album-select-all" id="btnAlbumSelectAll" class="nowrap px-2.5 py-1.5 rounded-xl bg-white dark:bg-stone-800 border text-xs font-semibold">すべて選択</button>
+          <span id="albumSelCount" class="text-xs font-semibold text-rose-700 dark:text-rose-300">0枚選択中</span>
+        </div>
+        <button type="button" data-act="album-delete-selected" id="btnAlbumDeleteSel" disabled class="nowrap px-3 py-1.5 rounded-xl bg-rose-700 disabled:bg-stone-300 text-white text-xs font-semibold">削除する</button>
+      </div>
+      <div id="mAlbumFilter" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+      <div id="mAlbumGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+    </div>
+
+    <!-- ライトボックス -->
+    <div id="m-lightbox" class="mbox hidden bg-stone-950 border border-stone-800 text-stone-100 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden max-h-[94vh] flex flex-col">
+      <div class="px-4 py-3 border-b border-stone-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span id="lbHabit" class="text-xs font-bold truncate">筋トレ</span>
+            <span id="lbWhoBadge" class="nowrap text-[10px] font-semibold px-1.5 py-0.5 rounded bg-stone-800 shrink-0">自分</span>
+          </div>
+          <div id="lbDate" class="text-[10px] text-stone-400">2026-12-12</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-act="lb-toggle-share" id="btnLbShare" class="nowrap px-2.5 h-8 rounded-xl bg-stone-800 text-xs font-semibold">共有中</button>
+          <button type="button" data-act="lb-delete-photo" class="nowrap px-2.5 h-8 rounded-xl bg-rose-950/80 border border-rose-800/60 text-rose-200 text-xs font-semibold">削除</button>
+          <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-800 text-stone-300 flex items-center justify-center text-xs">✕</button>
+        </div>
+      </div>
+      <div class="relative bg-black flex items-center justify-center min-h-[240px] max-h-[54vh]">
+        <img id="lbImg" alt="拡大写真" class="max-h-[54vh] w-auto object-contain" />
+        <button type="button" data-act="lb-nav" data-dir="-1" id="btnLbPrev" class="absolute left-2 w-9 h-9 rounded-full bg-stone-900/85 border border-stone-700 text-white flex items-center justify-center">‹</button>
+        <button type="button" data-act="lb-nav" data-dir="1" id="btnLbNext" class="absolute right-2 w-9 h-9 rounded-full bg-stone-900/85 border border-stone-700 text-white flex items-center justify-center">›</button>
+      </div>
+      <div class="modal-sheet p-4 space-y-1.5 bg-stone-900">
+        <div class="flex items-center justify-between text-xs">
+          <span id="lbMood" class="font-semibold text-[#6FA893]"></span>
+          <span id="lbAmount" class="font-bold t-acc"></span>
+        </div>
+        <p id="lbNote" class="selectable text-xs text-stone-300 leading-relaxed"></p>
+      </div>
+    </div>
+
+    <!-- 大目標モーダル -->
+    <div id="m-major" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">大目標を追加</h3>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">大目標タイトル</label>
+        <input type="text" id="fMajorTitle" placeholder="例：3ヶ月で引き締まった体と運動習慣を作る" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">達成期限（任意）</label>
+        <input type="date" id="fMajorDate" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-medium" />
+      </div>
+      <label class="flex items-center gap-2 text-xs font-semibold">
+        <input type="checkbox" id="fMajorPin" checked class="w-4 h-4 rounded accent-[var(--accent)]" />
+        <span>ホーム画面の上部に進捗を表示する</span>
+      </label>
+      <button type="button" data-act="save-major" class="w-full h-12 rounded-2xl t-btn font-bold text-xs">大目標を作成</button>
+    </div>
+
+    <!-- 中・小目標モーダル -->
+    <div id="m-subgoal" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 id="mSubGoalTitle" class="text-sm font-bold">中目標を追加</h3>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+      <input type="hidden" id="fSubType" /><input type="hidden" id="fSubMajorId" /><input type="hidden" id="fSubMedId" />
+      <input type="text" id="fSubText" placeholder="目標内容を入力" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+      <button type="button" data-act="save-subgoal" class="w-full h-12 rounded-2xl t-btn font-bold text-xs">追加する</button>
+    </div>
+
+    <!-- 単発ご褒美モーダル -->
+    <div id="m-reward" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">単発ご褒美を追加</h3>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">貯め先ウォレット</label>
+        <select id="fRwWallet" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold">
+          <option value="pair">ふたりで共有ポイント用</option>
+          <option value="solo">個人ポイント用</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">ご褒美の内容</label>
+        <input type="text" id="fRwTitle" placeholder="例：週末にカフェでケーキ" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">必要ポイント（pt）</label>
+        <input type="number" id="fRwCost" min="1" value="50" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+      </div>
+      <button type="button" data-act="save-reward" class="w-full h-12 rounded-2xl t-btn font-bold text-xs">登録する</button>
+    </div>
+
+    <!-- 段階ご褒美モーダル -->
+    <div id="m-tiered" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="mTieredTitle" class="text-sm font-bold">段階ご褒美設定</h3>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+      <input type="hidden" id="fTierId" />
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">貯め先ウォレット</label>
+        <select id="fTierWallet" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-2.5 text-xs font-semibold">
+          <option value="pair">ふたりで共有ポイント用</option>
+          <option value="solo">個人ポイント用</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">ご褒美テーマ名</label>
+        <input type="text" id="fTierName" placeholder="例：ショッピングご褒美" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+      </div>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold t-acc">段階ステップ（10pt → 30pt → 60pt...）</label>
+          <button type="button" data-act="tier-add-row" class="nowrap px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-[11px] font-semibold">+ 段階追加</button>
+        </div>
+        <div id="fTierRows" class="space-y-2"></div>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button type="button" data-act="del-tiered" id="btnDelTiered" class="hidden nowrap px-4 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 font-semibold text-xs">削除</button>
+        <button type="button" data-act="save-tiered" class="flex-1 h-12 rounded-2xl t-btn font-bold text-xs">段階ご褒美を保存</button>
+      </div>
+    </div>
+
+    <!-- ペア名前設定モーダル -->
+    <div id="m-pair-setup" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">ペア共有・メンバー設定</h3>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs font-semibold text-stone-500 mb-1">自分の表示名</label>
+          <input type="text" id="fMyName" placeholder="自分" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-500 mb-1">パートナーの表示名</label>
+          <input type="text" id="fPartnerName" placeholder="パートナー" class="w-full h-11 rounded-xl border border-stone-200 dark:border-stone-700 bg-[var(--bg-page)] px-3 text-sm font-semibold" />
+        </div>
+      </div>
+      <label class="flex items-center gap-2.5 p-3 rounded-2xl bg-[var(--bg-page)] border border-[var(--border-card)] text-xs font-semibold">
+        <input type="checkbox" id="fAllToPair" class="w-4 h-4 rounded accent-[var(--accent)]" />
+        <span>すべての習慣のポイントを「ふたりで共有」に自動合算する</span>
+      </label>
+      <button type="button" data-act="save-pair-setup" class="w-full h-12 rounded-2xl t-btn font-bold text-xs">設定を保存する</button>
+    </div>
+
+    <!-- ペア同期コードモーダル -->
+    <div id="m-pair-sync" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">ペア同期（ポイント・共有写真）</h3>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-[var(--bg-page)] border border-[var(--border-card)] space-y-2">
+        <div class="text-xs font-bold">1. 自分のポイント・共有写真を送信</div>
+        <textarea id="fSyncExportCode" readonly rows="2" class="w-full rounded-xl border border-stone-200 dark:border-stone-700 t-card p-2 text-[11px] font-mono"></textarea>
+        <button type="button" data-act="copy-pair-code" class="w-full h-10 rounded-xl bg-stone-900 dark:bg-stone-800 text-white text-xs font-semibold">同期コードをコピー</button>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-[var(--bg-page)] border border-[var(--border-card)] space-y-2">
+        <div class="text-xs font-bold">2. パートナーのコードを取り込む</div>
+        <textarea id="fSyncImportCode" rows="2" placeholder="相手から届いたコード（HFPAIR:...）を貼り付け" class="w-full rounded-xl border border-stone-200 dark:border-stone-700 t-card p-2 text-[11px] font-mono"></textarea>
+        <button type="button" data-act="import-pair-code" class="w-full h-10 rounded-xl t-btn text-xs font-bold">ポイントと共有写真を取り込む</button>
+      </div>
+    </div>
+
+    <!-- 設定・バックアップ・IndexedDB・アプリ化ガイド -->
+    <div id="m-settings" class="mbox modal-sheet hidden t-card border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">バックアップ・データ保存・設定</h3>
+        <button type="button" data-act="close" class="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center text-xs">✕</button>
+      </div>
+
+      <!-- JSONバックアップ & IndexedDB -->
+      <div class="p-3.5 rounded-2xl bg-stone-100/80 dark:bg-stone-900 border border-[var(--border-card)] space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold">データ保護・バックアップ (JSON)</span>
+          <span id="dbStorageBadge" class="nowrap text-[10px] font-bold px-2 py-0.5 rounded-full t-acc-soft border">IndexedDB</span>
+        </div>
+        <p id="dbStorageDetail" class="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">大容量データベースに保存中。</p>
+        <input type="file" id="fBackupImportInput" accept=".json,application/json" class="hidden" />
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-act="export-backup" class="nowrap h-10 px-2.5 rounded-xl t-btn text-xs font-bold">バックアップ保存</button>
+          <button type="button" data-act="pick-backup-file" class="nowrap h-10 px-2.5 rounded-xl t-card border text-xs font-bold">ファイルから復元</button>
+        </div>
+        <div id="backupConfirmBox" class="hidden p-3 rounded-2xl bg-white dark:bg-stone-950 border border-[var(--accent-border)] space-y-2">
+          <div class="text-xs font-bold t-acc">復元データの確認</div>
+          <p id="backupConfirmSummary" class="text-[11px] leading-relaxed"></p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-act="cancel-restore-backup" class="nowrap h-9 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold">キャンセル</button>
+            <button type="button" data-act="confirm-restore-backup" class="nowrap h-9 rounded-xl t-btn text-xs font-bold">この内容で復元</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PWAホーム画面追加ガイド -->
+      <div class="p-3.5 rounded-2xl bg-stone-950 border border-stone-800 text-stone-100 space-y-2">
+        <div class="flex items-center gap-3">
+          <img id="appIconPreview" alt="アイコン" class="w-12 h-12 rounded-2xl border border-stone-700 shrink-0" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#C8A96E] text-stone-950">PWA</span>
+              <span id="pwaModeBadge" class="text-[10px] text-stone-400">ブラウザ表示中</span>
+            </div>
+            <div class="text-xs font-bold text-white mt-0.5">ホーム画面に追加して全画面アプリ化</div>
+          </div>
+        </div>
+        <div class="text-[11px] text-stone-300 leading-relaxed">
+          <b class="text-[#C8A96E]">Safari:</b> 共有ボタン（□↑）→「ホーム画面に追加」→「追加」
+        </div>
+      </div>
+
+      <!-- 目標歩数・連携 -->
+      <div class="p-3.5 rounded-2xl bg-stone-100/70 dark:bg-stone-900 border border-[var(--border-card)] space-y-2">
+        <div class="text-xs font-bold">1日の目標歩数・外部連携</div>
+        <div class="flex items-center gap-2">
+          <input type="number" id="fStepGoalInput" min="500" step="500" value="8000" class="flex-1 h-10 rounded-xl border border-stone-200 dark:border-stone-700 t-card px-3 text-sm font-semibold" />
+          <button type="button" data-act="save-step-goal" class="nowrap px-3.5 h-10 rounded-xl t-btn text-xs font-bold">保存</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-act="test-steps" class="nowrap h-9 rounded-xl t-card border text-xs font-bold">歩数テスト(+3,000)</button>
+          <button type="button" data-act="copy-sync-url" class="nowrap h-9 rounded-xl t-card border text-xs font-bold">連携URLコピー</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-act="reset-sample" class="nowrap h-10 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-bold">サンプルに戻す</button>
+          <button type="button" data-act="ask-clear-all" class="nowrap h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 text-xs font-bold">データ初期化</button>
+        </div>
+        <div id="clearAllConfirmBox" class="hidden p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 space-y-2">
+          <div class="text-xs font-bold text-rose-700 dark:text-rose-300">すべてのデータを完全に削除しますか？</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-act="cancel-clear-all" class="nowrap h-9 rounded-xl bg-white dark:bg-stone-800 text-xs font-semibold">やめる</button>
+            <button type="button" data-act="confirm-clear-all" class="nowrap h-9 rounded-xl bg-rose-700 text-white text-xs font-bold">初期化する</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const LEGACY_LS = 'habitflow_chic_v1';
+    const PREF_LS = 'habitflow_theme_pref_v1';
+    const DB_NAME = 'HabitFlowDB';
+    let db = null;
+    const photoCache = new Map();
+    let pendingBackup = null;
+
+    function openDB() {
+      return new Promise(res => {
+        if (!('indexedDB' in window)) return res(null);
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = e => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains('state')) d.createObjectStore('state');
+            if (!d.objectStoreNames.contains('photos')) d.createObjectStore('photos');
+          };
+          req.onsuccess = e => { db = e.target.result; res(db); };
+          req.onerror = () => res(null);
+        } catch { res(null); }
+      });
+    }
+
+    const idbGet = () => new Promise(res => {
+      if (!db) return res(null);
+      try {
+        const r = db.transaction('state', 'readonly').objectStore('state').get('main');
+        r.onsuccess = () => res(r.result || null);
+        r.onerror = () => res(null);
+      } catch { res(null); }
+    });
+
+    const idbPut = val => new Promise(res => {
+      if (!db) return res(false);
+      try {
+        const tx = db.transaction('state', 'readwrite');
+        tx.objectStore('state').put(val, 'main');
+        tx.oncomplete = () => res(true);
+        tx.onerror = () => res(false);
+      } catch { res(false); }
+    });
+
+    const idbLoadPhotos = () => new Promise(res => {
+      if (!db) return res();
+      try {
+        const r = db.transaction('photos', 'readonly').objectStore('photos').openCursor();
+        r.onsuccess = e => {
+          const c = e.target.result;
+          if (c) { photoCache.set(c.key, c.value); c.continue(); } else res();
+        };
+        r.onerror = () => res();
+      } catch { res(); }
+    });
+
+    const idbPutPhoto = (id, url) => new Promise(res => {
+      if (!id || !url) return res();
+      photoCache.set(id, url);
+      if (!db) return res();
+      try {
+        const tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').put(url, id);
+        tx.oncomplete = () => res();
+        tx.onerror = () => res();
+      } catch { res(); }
+    });
+
+    const idbDelPhoto = id => new Promise(res => {
+      if (!id) return res();
+      photoCache.delete(id);
+      if (!db) return res();
+      try {
+        const tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').delete(id);
+        tx.oncomplete = () => res();
+        tx.onerror = () => res();
+      } catch { res(); }
+    });
+
+    const idbClearPhotos = () => new Promise(res => {
+      photoCache.clear();
+      if (!db) return res();
+      try {
+        const tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').clear();
+        tx.oncomplete = () => res();
+        tx.onerror = () => res();
+      } catch { res(); }
+    });
+
+    const getPhoto = l => (l && l.photoId && photoCache.has(l.photoId)) ? photoCache.get(l.photoId) : (l && l.photo) || null;
+    const hasPhoto = l => !!getPhoto(l);
+
+    async function save() {
+      try {
+        localStorage.setItem(PREF_LS, JSON.stringify({
+          darkMode: !!state.darkMode, themeColor: state.themeColor || 'chic',
+          themeTone: typeof state.themeTone === 'number' ? state.themeTone : 50
+        }));
+      } catch {}
+      for (const l of state.logs) {
+        if (l.photo) {
+          const pid = l.photoId || ('ph_' + l.id);
+          l.photoId = pid;
+          if (photoCache.get(pid) !== l.photo) await idbPutPhoto(pid, l.photo);
+        }
+      }
+      const clean = { ...state, logs: state.logs.map(l => { const c = { ...l }; if (c.photoId) delete c.photo; return c; }) };
+      if (db) await idbPut(clean);
+      else { try { localStorage.setItem(LEGACY_LS, JSON.stringify(state)); } catch {} }
+      updateStorageUI();
+    }
+
+    function updateStorageUI() {
+      const b = document.getElementById('dbStorageBadge');
+      const d = document.getElementById('dbStorageDetail');
+      if (!b || !d) return;
+      const pLogs = state.logs.filter(hasPhoto);
+      let bytes = 0;
+      pLogs.forEach(l => { const s = getPhoto(l); if (s) bytes += Math.round(s.length * 0.75); });
+      const sz = bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+      b.textContent = db ? 'IndexedDB 稼働中' : 'ローカル保存';
+      d.textContent = `記録 ${state.logs.length}件・目標 ${state.goals.length}件・写真 ${pLogs.length}枚（約 ${sz}）を保存中です。`;
+    }
+
+    function initPWA() {
+      try {
+        const makeIcon = size => {
+          const c = document.createElement('canvas'); c.width = size; c.height = size;
+          const x = c.getContext('2d');
+          const g = x.createLinearGradient(0, 0, size, size);
+          g.addColorStop(0, '#18191E'); g.addColorStop(1, '#09090B');
+          x.fillStyle = g; x.fillRect(0, 0, size, size);
+          x.strokeStyle = '#C8A96E'; x.lineWidth = size * 0.065; x.lineCap = 'round'; x.lineJoin = 'round';
+          x.beginPath(); x.moveTo(size * 0.31, size * 0.30); x.lineTo(size * 0.31, size * 0.70); x.stroke();
+          x.beginPath(); x.moveTo(size * 0.31, size * 0.50); x.lineTo(size * 0.48, size * 0.63); x.lineTo(size * 0.71, size * 0.34); x.stroke();
+          return c.toDataURL('image/png');
+        };
+        const i180 = makeIcon(180), i512 = makeIcon(512);
+        document.getElementById('appleTouchIcon').href = i180;
+        document.getElementById('faviconIcon').href = i180;
+        document.getElementById('appIconPreview').src = i180;
+        const m = {
+          name: 'HabitFlow', short_name: 'HabitFlow', start_url: location.href.split('#')[0],
+          display: 'standalone', background_color: '#09090B', theme_color: '#09090B',
+          icons: [{ src: i180, sizes: '180x180', type: 'image/png' }, { src: i512, sizes: '512x512', type: 'image/png' }]
+        };
+        document.getElementById('appManifest').href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
+        const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        document.getElementById('pwaModeBadge').textContent = standalone ? '全画面アプリ起動中' : 'ブラウザ表示中';
+      } catch {}
+    }
+
+    const THEMES = [
+      { id: 'chic', name: 'モノトーン', hue: 240, mono: true },
+      { id: 'sky', name: '水色', hue: 200, mono: false },
+      { id: 'pink', name: 'ピンク', hue: 330, mono: false },
+      { id: 'yellow', name: '黄色', hue: 45, mono: false },
+      { id: 'orange', name: 'オレンジ', hue: 22, mono: false },
+      { id: 'red', name: '赤', hue: 0, mono: false }
+    ];
+
+    const ICONS = {
+      dumbbell: '<path d="M6.5 6.5h11M6.5 17.5h11M4 8v8M20 8v8M2 9.5v5M22 9.5v5"/>',
+      stretch: '<circle cx="12" cy="5" r="2"/><path d="M5 19l4-6 3 2 3-4 4 8M8 10h8"/>',
+      walk: '<path d="M13 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM9 21l2-6 3 2v4M14 13l-2-4-3 2-2 3M14 9l3 2 2-1"/>',
+      book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+      lotus: '<circle cx="12" cy="6" r="2"/><path d="M6 18c0-3 3-5 6-5s6 2 6 5"/>',
+      flame: '<path d="M12 2c.5 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-2.5-1.5-4.5-3-6 .5 1.5-.5 2.5-1.5 2.5S12 5 12 2z"/>',
+      bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+      water: '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
+      code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+      pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+      heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+      camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+      edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
+      trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+      bag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>'
+    };
+
+    const svg = (k, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="inline-block shrink-0">${ICONS[k] || ICONS.target}</svg>`;
+
+    const COLORS = {
+      sage: { dot: 'bg-[#4D7C6B]', badge: 'bg-[#4D7C6B]/10 text-[#3B6254] dark:text-[#7AB39E] border-[#4D7C6B]/30' },
+      gold: { dot: 'bg-[#C8A96E]', badge: 'bg-[#C8A96E]/15 text-[#8A6D3B] dark:text-[#DFC28B] border-[#C8A96E]/35' },
+      slate: { dot: 'bg-[#5B7083]', badge: 'bg-[#5B7083]/12 text-[#455666] dark:text-[#96AFC4] border-[#5B7083]/30' },
+      mauve: { dot: 'bg-[#9E6B7B]', badge: 'bg-[#9E6B7B]/12 text-[#7D505E] dark:text-[#D49BAE] border-[#9E6B7B]/30' },
+      charcoal: { dot: 'bg-stone-700 dark:bg-stone-300', badge: 'bg-stone-200/70 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-700' },
+      terracotta: { dot: 'bg-[#B86B52]', badge: 'bg-[#B86B52]/12 text-[#91503B] dark:text-[#DFA08B] border-[#B86B52]/30' }
+    };
+
+    const MOODS = ['集中できた', 'ちょうど良い', '粘り勝ち', '軽め調整'];
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    function dayStr(off = 0) {
+      const d = new Date(); d.setDate(d.getDate() + off);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function samplePhoto(title, sub, c1, c2) {
+      const s = `<svg xmlns="http://www.w3.org/2000/svg" width="440" height="300" viewBox="0 0 440 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="440" height="300" fill="url(#g)"/><rect x="20" y="20" width="400" height="260" rx="14" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="1.5"/><circle cx="220" cy="120" r="30" fill="none" stroke="#FFF" stroke-width="1.75"/><polyline points="208 120 216 128 234 110" fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round"/><text x="220" y="190" font-family="sans-serif" font-weight="600" font-size="16" fill="#F5F5F7" text-anchor="middle">${title}</text><text x="220" y="216" font-family="sans-serif" font-size="11" fill="rgba(245,245,247,0.7)" text-anchor="middle">${sub}</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+    }
+
+    function defaultData() {
+      let pref = {};
+      try { pref = JSON.parse(localStorage.getItem(PREF_LS)) || {}; } catch {}
+      return {
+        darkMode: !!pref.darkMode,
+        themeColor: pref.themeColor || 'chic',
+        themeTone: typeof pref.themeTone === 'number' ? pref.themeTone : 50,
+        dailyStepGoal: 8000,
+        pair: { myName: '自分', partnerName: 'パートナー', allToPair: false },
+        habits: [
+          { id: 'h1', name: '筋トレ', type: 'time', wallet: 'pair', icon: 'dumbbell', color: 'sage', unitAmt: 20, unitPts: 15, basePts: 10 },
+          { id: 'h2', name: 'ストレッチ', type: 'time', wallet: 'solo', icon: 'stretch', color: 'slate', unitAmt: 10, unitPts: 5, basePts: 5 },
+          { id: 'h3', name: 'ウォーキング歩数', type: 'steps', wallet: 'pair', icon: 'walk', color: 'gold', unitAmt: 1000, unitPts: 5, basePts: 5 }
+        ],
+        logs: [
+          { id: 'l1', habitId: 'h1', date: dayStr(0), mins: 40, steps: 0, who: 'me', wallet: 'pair', sharedPhoto: true, mood: '集中できた', note: 'フォームを意識して40分完了。', pts: 40, photoId: 'ph_l1', photo: samplePhoto('WORKOUT — 40 MIN', 'Shared Pair Log', '#1E2A26', '#101413') },
+          { id: 'l2', habitId: 'h3', date: dayStr(0), mins: 35, steps: 4200, who: 'partner', wallet: 'pair', sharedPhoto: true, mood: 'ちょうど良い', note: '夕方に4,200歩ウォーキング。', pts: 25, photoId: 'ph_l2', photo: samplePhoto('WALK — 4,200 STEPS', 'Partner Snapshot', '#2B1F24', '#131012') }
+        ],
+        goals: [
+          {
+            id: 'g1', title: '3ヶ月で引き締まった体と運動習慣を作る', deadline: dayStr(75), pinned: true, collapsed: false,
+            mediumGoals: [
+              { id: 'm1', title: 'フェーズ1：週3回の筋トレ定着', smallGoals: [{ id: 's1', title: 'ウェアとマットをすぐ使える位置に整える', done: true }, { id: 's2', title: '今週3回以上のトレーニング記録を残す', done: false }] },
+              { id: 'm2', title: 'フェーズ2：日常の活動量アップ', smallGoals: [{ id: 's3', title: '1日8,000歩を達成する', done: true }, { id: 's4', title: '就寝前ストレッチを3日連続で継続', done: true }] }
+            ]
+          }
+        ],
+        tieredRewards: [
+          { id: 'tr1', title: 'ショッピングご褒美', icon: 'bag', wallet: 'pair', steps: [{ id: 'ts1', cost: 10, label: '1,000円分お買い物' }, { id: 'ts2', cost: 30, label: '3,000円分お買い物' }, { id: 'ts3', cost: 60, label: '6,000円分好きなアイテム' }] },
+          { id: 'tr2', title: 'カフェ・ディナーご褒美', icon: 'bag', wallet: 'pair', steps: [{ id: 'ts4', cost: 15, label: 'スペシャルティコーヒー＆スイーツ' }, { id: 'ts5', cost: 45, label: 'ふたりでディナー' }] }
+        ],
+        rewards: [{ id: 'r1', title: '週末にカフェで読書タイム', cost: 25, icon: 'bag', wallet: 'solo' }],
+        redemptions: []
+      };
+    }
+
+    let state = defaultData();
+    let curTab = 'home', walletMode = 'pair', goalMode = 'list', subView = 'logs';
+    let albumFilter = 'shared', albumSelMode = false, selPhotos = new Set();
+    let selMood = '集中できた', selIcon = 'dumbbell', selColor = 'sage';
+    let calY = new Date().getFullYear(), calM = new Date().getMonth(), selDate = dayStr(0);
+    let tmSec = 0, tmTimer = null, draftLogPhoto = null, draftTmPhoto = null, lbList = [], lbIdx = 0;
+    const tree = { x: 24, y: 36, scale: 0.92, vx: 0, vy: 0, lx: 0, ly: 0, lt: 0, raf: null, drag: false, moved: false, sx: 0, sy: 0, ox: 0, oy: 0 };
+
+    function computeTokens(id, dark, tonePct) {
+      const def = THEMES.find(t => t.id === id) || THEMES[0];
+      const t = Math.min(1, Math.max(0, (Number(tonePct) || 0) / 100));
+      const h = def.hue;
+      if (def.mono) {
+        if (!dark) {
+          const aL = Math.round(36 - t * 32);
+          return { page: `hsl(240,4%,${Math.round(98.5 - t * 5.5)}%)`, card: '#FFFFFF', border: `rgba(18,18,22,${(0.09 + t * 0.16).toFixed(2)})`, acc: `hsl(240,6%,${aL}%)`, accFg: '#FFF', soft: `rgba(18,18,22,${(0.05 + t * 0.07).toFixed(2)})`, accBd: `rgba(18,18,22,${(0.2 + t * 0.3).toFixed(2)})`, btn: `hsl(240,6%,${aL}%)`, btnFg: '#FFF' };
+        }
+        const aL = Math.round(74 + t * 23);
+        return { page: `hsl(240,8%,${Math.round(8 - t * 6)}%)`, card: `hsl(240,8%,${Math.round(13 - t * 7.5)}%)`, border: `rgba(255,255,255,${(0.08 + t * 0.12).toFixed(2)})`, acc: `hsl(240,5%,${aL}%)`, accFg: '#050507', soft: `rgba(244,244,245,${(0.08 + t * 0.08).toFixed(2)})`, accBd: `rgba(244,244,245,${(0.2 + t * 0.25).toFixed(2)})`, btn: `hsl(240,5%,${aL}%)`, btnFg: '#050507' };
+      }
+      const isY = def.id === 'yellow';
+      if (!dark) {
+        const accS = Math.round(58 + t * 36), accL = isY ? Math.round(52 - t * 14) : Math.round(58 - t * 22);
+        const btnL = isY ? Math.round(62 - t * 14) : accL;
+        return { page: `hsl(${h},${Math.round(35 + t * 55)}%,${Math.round(98 - t * 5.5)}%)`, card: `hsl(${h},${Math.round(10 + t * 35)}%,${Math.round(100 - t * 1.5)}%)`, border: `hsla(${h},55%,${Math.round(84 - t * 16)}%,0.7)`, acc: `hsl(${h},${accS}%,${accL}%)`, accFg: '#FFF', soft: `hsla(${h},${accS}%,52%,${(0.08 + t * 0.1).toFixed(2)})`, accBd: `hsla(${h},${accS}%,48%,${(0.24 + t * 0.28).toFixed(2)})`, btn: `hsl(${h},${accS}%,${btnL}%)`, btnFg: isY ? '#1C1917' : '#FFF' };
+      }
+      const accS = Math.round(62 + t * 34), accL = Math.round(74 - t * 16);
+      return { page: `hsl(${h},${Math.round(22 + t * 44)}%,${Math.round(10 - t * 5)}%)`, card: `hsl(${h},${Math.round(20 + t * 40)}%,${Math.round(15 - t * 6)}%)`, border: `hsla(${h},40%,28%,0.85)`, acc: `hsl(${h},${accS}%,${accL}%)`, accFg: '#09090B', soft: `hsla(${h},${accS}%,60%,0.14)`, accBd: `hsla(${h},${accS}%,60%,0.32)`, btn: `hsl(${h},${accS}%,${accL}%)`, btnFg: '#09090B' };
+    }
+
+    function applyTheme() {
+      const dark = !!state.darkMode, col = state.themeColor || 'chic', tone = typeof state.themeTone === 'number' ? state.themeTone : 50;
+      document.documentElement.classList.toggle('dark', dark);
+      const tk = computeTokens(col, dark, tone);
+      const rs = document.documentElement.style;
+      rs.setProperty('--bg-page', tk.page); rs.setProperty('--bg-card', tk.card); rs.setProperty('--border-card', tk.border);
+      rs.setProperty('--accent', tk.acc); rs.setProperty('--accent-fg', tk.accFg); rs.setProperty('--accent-soft', tk.soft);
+      rs.setProperty('--accent-border', tk.accBd); rs.setProperty('--btn-main', tk.btn); rs.setProperty('--btn-main-fg', tk.btnFg);
+      document.getElementById('metaThemeColor').setAttribute('content', tk.page);
+      document.getElementById('icThemeMoon').classList.toggle('hidden', dark);
+      document.getElementById('icThemeSun').classList.toggle('hidden', !dark);
+
+      const toneTxt = (tone <= 30 ? '淡め' : tone >= 70 ? '濃いめ' : '標準') + ` (${Math.round(tone)}%)`;
+      const pLbl = document.getElementById('paletteToneLabel'); if (pLbl) pLbl.textContent = toneTxt;
+      const pSld = document.getElementById('paletteToneSlider'); if (pSld) pSld.value = tone;
+
+      const pGrid = document.getElementById('paletteGrid');
+      if (pGrid) {
+        pGrid.innerHTML = THEMES.map(t => {
+          const on = t.id === col, dot = computeTokens(t.id, dark, tone).btn;
+          return `<button type="button" data-act="set-theme-color" data-color="${t.id}" class="nowrap p-3 rounded-2xl border flex items-center gap-2.5 text-left ${on ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-bold' : 'border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 font-semibold'}"><span class="w-5 h-5 rounded-full shrink-0 border border-black/15" style="background:${dot}"></span><span class="text-xs">${t.name}</span></button>`;
+        }).join('');
+      }
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastTxt').textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add('opacity-0'), 2600);
+    }
+
+    function compressImg(file) {
+      return new Promise((res, rej) => {
+        if (!file) return rej();
+        const r = new FileReader();
+        r.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > 640) { h = Math.round(h * 640 / w); w = 640; }
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            res(c.toDataURL('image/jpeg', 0.72));
+          };
+          img.onerror = rej; img.src = ev.target.result;
+        };
+        r.onerror = rej; r.readAsDataURL(file);
+      });
+    }
+
+    function calcPts(hid, val) {
+      const h = state.habits.find(x => x.id === hid);
+      if (!h) return 0;
+      return (Number(h.basePts) || 0) + Math.floor(Math.max(0, val) / Math.max(1, Number(h.unitAmt) || 10)) * (Number(h.unitPts) || 0);
+    }
+
+    function calcStreak() {
+      const dates = new Set(state.logs.map(l => l.date));
+      let s = 0, d = new Date();
+      if (!dates.has(dayStr(0))) d.setDate(d.getDate() - 1);
+      while (true) {
+        const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (dates.has(k)) { s++; d.setDate(d.getDate() - 1); } else break;
+      }
+      return s;
+    }
+
+    const goalPr = g => {
+      let tot = 0, dn = 0;
+      (g.mediumGoals || []).forEach(m => (m.smallGoals || []).forEach(s => { tot++; if (s.done) dn++; }));
+      return { tot, dn, pct: tot ? Math.round(dn / tot * 100) : 0 };
+    };
+    const medPr = m => {
+      const tot = (m.smallGoals || []).length, dn = (m.smallGoals || []).filter(s => s.done).length;
+      return { tot, dn, pct: tot ? Math.round(dn / tot * 100) : 0 };
+    };
+
+    function getWallets() {
+      const sE = state.logs.filter(l => (l.wallet || 'solo') === 'solo').reduce((a, b) => a + (Number(b.pts) || 0), 0);
+      const sS = state.redemptions.filter(r => (r.wallet || 'solo') === 'solo').reduce((a, b) => a + (Number(b.cost) || 0), 0);
+      const pMe = state.logs.filter(l => l.wallet === 'pair' && (l.who || 'me') === 'me').reduce((a, b) => a + (Number(b.pts) || 0), 0);
+      const pPt = state.logs.filter(l => l.wallet === 'pair' && l.who === 'partner').reduce((a, b) => a + (Number(b.pts) || 0), 0);
+      const pS = state.redemptions.filter(r => r.wallet === 'pair').reduce((a, b) => a + (Number(b.cost) || 0), 0);
+      return { solo: { earned: sE, spent: sS, avail: Math.max(0, sE - sS) }, pair: { my: pMe, pt: pPt, earned: pMe + pPt, spent: pS, avail: Math.max(0, pMe + pPt - pS) } };
+    }
+
+    const isSharedPhoto = l => l && hasPhoto(l) && (l.sharedPhoto !== undefined ? !!l.sharedPhoto : l.wallet === 'pair');
+
+    async function addSteps(steps, hName, mins) {
+      const n = Math.max(0, Math.round(Number(steps) || 0));
+      let h = (hName && state.habits.find(x => x.name === hName)) || state.habits.find(x => x.type === 'steps') || state.habits[0];
+      if (!h) return;
+      const pts = calcPts(h.id, h.type === 'steps' && n > 0 ? n : (Number(mins) || 30));
+      const m = Number(mins) || (n > 0 ? Math.max(5, Math.round(n / 110)) : 30);
+      state.logs.unshift({ id: 'l' + Date.now(), habitId: h.id, date: dayStr(0), mins: m, steps: n, who: 'me', wallet: state.pair.allToPair ? 'pair' : (h.wallet || 'solo'), sharedPhoto: false, mood: 'ちょうど良い', note: n > 0 ? `歩数記録：${n.toLocaleString()}歩` : `外部連携：${m}分`, pts, photoId: null, photo: null });
+      await save(); render(); toast(`+${pts}pt獲得しました`);
+    }
+
+    function render() {
+      applyTheme();
+      const ws = getWallets();
+      document.getElementById('hdrPts').textContent = walletMode === 'pair' ? ws.pair.avail : ws.solo.avail;
+
+      const pin = state.goals.find(g => g.pinned);
+      document.getElementById('pinnedGoalBox').innerHTML = pin ? (() => {
+        const pr = goalPr(pin);
+        return `<div data-act="tab" data-tab="goals" class="t-card rounded-3xl p-4 border space-y-2 cursor-pointer"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="nowrap text-[10px] font-bold px-2 py-0.5 rounded-lg t-acc-bg">GOAL</span><span class="text-xs font-bold truncate">${esc(pin.title)}</span></div><span class="nowrap text-xs font-bold t-acc tabular-nums">${pr.pct}%</span></div><div class="w-full h-2 rounded-full bg-stone-200/70 dark:bg-stone-800 overflow-hidden"><div class="h-full bg-[var(--accent)] rounded-full" style="width:${pr.pct}%"></div></div></div>`;
+      })() : '';
+
+      const today = dayStr(0);
+      const tSteps = state.logs.filter(l => l.date === today).reduce((a, b) => a + (Number(b.steps) || 0), 0);
+      const sGoal = state.dailyStepGoal || 8000;
+      document.getElementById('stepNow').textContent = tSteps.toLocaleString();
+      document.getElementById('stepGoal').textContent = sGoal.toLocaleString();
+      document.getElementById('stepBar').style.width = `${Math.min(100, Math.round(tSteps / sGoal * 100))}%`;
+
+      const wCut = dayStr(-6);
+      document.getElementById('stStreak').textContent = calcStreak();
+      document.getElementById('stWeek').textContent = state.logs.filter(l => l.date >= wCut).reduce((a, b) => a + (Number(b.mins) || 0), 0);
+      document.getElementById('stDone').textContent = new Set(state.logs.filter(l => l.date === today).map(l => l.habitId)).size;
+      document.getElementById('stTotal').textContent = `/ ${state.habits.length}`;
+
+      document.getElementById('habitList').innerHTML = state.habits.length ? state.habits.map(h => {
+        const c = COLORS[h.color] || COLORS.sage;
+        const pCnt = state.logs.filter(l => l.habitId === h.id && hasPhoto(l)).length;
+        const wTot = state.logs.filter(l => l.habitId === h.id && l.date >= wCut).reduce((a, b) => a + (h.type === 'steps' ? (Number(b.steps) || 0) : (Number(b.mins) || 0)), 0);
+        const effW = state.pair.allToPair ? 'pair' : (h.wallet || 'solo');
+        return `<div class="t-card rounded-3xl p-3.5 border flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-2xl border ${c.badge} flex items-center justify-center shrink-0">${svg(h.icon, 20)}</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5"><span class="font-bold text-sm truncate">${esc(h.name)}</span><span class="w-2 h-2 rounded-full ${c.dot} shrink-0"></span><span class="nowrap text-[10px] font-bold px-2 py-0.5 rounded-lg ${effW === 'pair' ? 't-acc-soft border' : 'bg-stone-100 dark:bg-stone-800 text-stone-500'}">${effW === 'pair' ? 'ペア共有' : '個人'}</span></div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500 mt-1"><span class="nowrap">今週 ${h.type === 'steps' ? wTot.toLocaleString() + '歩' : wTot + '分'}</span><span class="nowrap bg-stone-100 dark:bg-stone-800 px-1.5 py-0.5 rounded">${h.type === 'steps' ? Number(h.unitAmt).toLocaleString() + '歩' : h.unitAmt + '分'}=${h.unitPts}pt +${h.basePts}pt</span></div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-act="open-album" data-hid="${h.id}" class="relative w-9 h-9 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center">${svg('camera', 15)}${pCnt ? `<span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full t-acc-bg text-[9px] font-bold flex items-center justify-center">${pCnt}</span>` : ''}</button>
+            <button type="button" data-act="edit-habit" data-id="${h.id}" class="w-9 h-9 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center">${svg('edit', 14)}</button>
+            <button type="button" data-act="open-log" data-hid="${h.id}" class="nowrap h-9 px-3 rounded-xl t-btn text-xs font-bold">記録</button>
+          </div>
+        </div>`;
+      }).join('') : '<p class="text-xs text-stone-400 text-center py-6 t-card rounded-3xl border">「+ 習慣を追加」から習慣を登録してください</p>';
+
+      document.getElementById('subLogs').innerHTML = state.logs.length ? state.logs.slice(0, 20).map(l => {
+        const h = state.habits.find(x => x.id === l.habitId) || { name: '習慣', icon: 'check', color: 'sage' };
+        const who = l.who === 'partner' ? state.pair.partnerName : state.pair.myName;
+        const pSrc = getPhoto(l);
+        return `<div class="p-3 rounded-2xl bg-[var(--bg-page)] border border-[var(--border-card)] flex items-start justify-between gap-2.5">
+          <div class="space-y-1 min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-bold truncate">${esc(h.name)}</span><span class="nowrap text-[10px] px-1.5 py-0.5 rounded bg-stone-200/70 dark:bg-stone-800">${esc(who)} +${l.pts}pt</span><span class="text-[10px] text-stone-400">${esc(l.date)}</span></div>
+            <div class="text-[11px] text-stone-500">${esc(l.mood)} ・ ${l.steps > 0 ? l.steps.toLocaleString() + '歩' : l.mins + '分'}</div>
+            ${l.note ? `<p class="selectable text-xs leading-relaxed">${esc(l.note)}</p>` : ''}
+          </div>
+          ${pSrc ? `<button type="button" data-act="open-lb" data-lid="${l.id}" data-scope="all" class="w-14 h-14 rounded-xl overflow-hidden border shrink-0"><img src="${pSrc}" class="w-full h-full object-cover" /></button>` : ''}
+        </div>`;
+      }).join('') : '<p class="text-xs text-stone-400 text-center py-4">まだ記録がありません</p>';
+
+      const pLogs = state.logs.filter(hasPhoto);
+      document.getElementById('subAlbum').innerHTML = pLogs.length ? `<div class="grid grid-cols-3 gap-2">${pLogs.slice(0, 9).map(l => `<button type="button" data-act="open-lb" data-lid="${l.id}" data-scope="all" class="aspect-square rounded-xl overflow-hidden border"><img src="${getPhoto(l)}" class="w-full h-full object-cover" /></button>`).join('')}</div>` : '<p class="text-xs text-stone-400 text-center py-6">写真付きの記録はまだありません</p>';
+
+      const dMins = {}; state.logs.forEach(l => { dMins[l.date] = (dMins[l.date] || 0) + (Number(l.mins) || 0); });
+      let cells = '';
+      for (let i = 55; i >= 0; i--) {
+        const m = dMins[dayStr(-i)] || 0;
+        cells += `<div class="aspect-square rounded ${m === 0 ? 'bg-stone-100 dark:bg-stone-900' : m < 25 ? 'bg-[var(--accent)] opacity-40' : 'bg-[var(--accent)]'}"></div>`;
+      }
+      document.getElementById('subMap').innerHTML = `<div class="grid gap-1" style="grid-template-columns:repeat(14,minmax(0,1fr))">${cells}</div>`;
+
+      renderCalendar();
+      renderGoals();
+      renderRewards(ws);
+    }
+
+    function renderCalendar() {
+      document.getElementById('calTitle').textContent = `${calY}年 ${calM + 1}月`;
+      document.getElementById('calLegend').innerHTML = state.habits.map(h => `<span class="nowrap inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border ${(COLORS[h.color] || COLORS.sage).badge}"><span class="w-2 h-2 rounded-full ${(COLORS[h.color] || COLORS.sage).dot}"></span>${esc(h.name)}</span>`).join('');
+      const first = new Date(calY, calM, 1).getDay(), days = new Date(calY, calM + 1, 0).getDate();
+      let html = '';
+      for (let i = 0; i < first; i++) html += `<div class="h-12"></div>`;
+      for (let d = 1; d <= days; d++) {
+        const ds = `${calY}-${String(calM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dLogs = state.logs.filter(l => l.date === ds);
+        const dots = [...new Set(dLogs.map(l => l.habitId))].slice(0, 4).map(hid => `<span class="w-2 h-2 rounded-full ${(COLORS[(state.habits.find(x => x.id === hid) || {}).color] || COLORS.sage).dot}"></span>`).join('');
+        const on = ds === selDate;
+        html += `<button type="button" data-act="cal-day" data-date="${ds}" class="h-12 rounded-xl border ${on ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-stone-100 dark:border-stone-800 t-card'} flex flex-col items-center justify-between py-1.5"><span class="text-xs font-bold ${on ? 't-acc' : ''}">${d}</span><div class="flex gap-0.5 h-2">${dots}</div></button>`;
+      }
+      document.getElementById('calGrid').innerHTML = html;
+      const dLogs = state.logs.filter(l => l.date === selDate);
+      document.getElementById('calDetail').innerHTML = `<div class="flex items-center justify-between"><div class="text-sm font-bold">${esc(selDate)} の記録 (${dLogs.length}件)</div><button type="button" data-act="open-log" data-date="${selDate}" class="nowrap px-3 py-1.5 rounded-xl t-btn text-xs font-bold">+ 記録追加</button></div><div class="space-y-2">${dLogs.length ? dLogs.map(l => {
+        const h = state.habits.find(x => x.id === l.habitId) || { name: '習慣' };
+        return `<div class="p-3 rounded-xl bg-[var(--bg-page)] border border-[var(--border-card)] flex justify-between gap-2"><div><div class="text-xs font-bold">${esc(h.name)} (${l.steps > 0 ? l.steps + '歩' : l.mins + '分'})</div><div class="text-xs text-stone-500 mt-0.5">${esc(l.note || l.mood)}</div></div><button type="button" data-act="del-log" data-id="${l.id}" class="text-xs text-stone-400">削除</button></div>`;
+      }).join('') : '<p class="text-xs text-stone-400 text-center py-3">記録はありません</p>'}</div>`;
+    }
+
+    function renderGoals() {
+      document.getElementById('goalsList').innerHTML = state.goals.length ? state.goals.map(g => {
+        const pr = goalPr(g);
+        return `<div class="bg-white dark:bg-stone-900 rounded-3xl border border-[var(--border-card)] overflow-hidden">
+          <div class="p-4 bg-white dark:bg-stone-900 border-b border-[var(--border-card)] text-stone-950 dark:text-stone-100 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0"><span class="nowrap text-[10px] font-bold px-2 py-0.5 rounded-lg t-acc-bg">MAJOR GOAL</span><h3 class="text-sm font-bold text-stone-950 dark:text-stone-100 mt-1">${esc(g.title)}</h3></div>
+              <button type="button" data-act="del-major" data-gid="${g.id}" class="w-8 h-8 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-500 flex items-center justify-center shrink-0">${svg('trash', 14)}</button>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <div class="flex-1 h-2 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden"><div class="h-full bg-[var(--accent)] rounded-full" style="width:${pr.pct}%"></div></div>
+              <span class="nowrap text-xs font-bold t-acc tabular-nums">${pr.pct}%</span>
+              <button type="button" data-act="toggle-goal-fold" data-gid="${g.id}" class="nowrap px-2.5 h-7 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-stone-100 text-xs font-bold">${g.collapsed ? '開く' : '閉じる'}</button>
+            </div>
+          </div>
+          <div class="${g.collapsed ? 'hidden' : 'p-4 space-y-3 bg-stone-50/60 dark:bg-stone-950/30'}">
+            ${(g.mediumGoals || []).map(m => {
+              const mp = medPr(m);
+              return `<div class="p-3 rounded-2xl bg-white dark:bg-stone-900 border border-[var(--border-card)] space-y-2">
+                <div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-stone-950 dark:text-stone-100 truncate">${esc(m.title)}</span><span class="text-[11px] font-bold t-acc">${mp.pct}%</span></div>
+                <div class="space-y-1.5">${(m.smallGoals || []).map(s => `<button type="button" data-act="toggle-small" data-gid="${g.id}" data-mid="${m.id}" data-sid="${s.id}" class="w-full flex items-center gap-2 text-left p-2 rounded-xl bg-white dark:bg-stone-950 border border-[var(--border-card)]"><span class="w-5 h-5 rounded flex items-center justify-center ${s.done ? 't-acc-bg' : 'border border-stone-400 text-transparent'}">${svg('check', 12)}</span><span class="text-xs font-semibold ${s.done ? 'line-through text-stone-400' : 'text-stone-950 dark:text-stone-100'}">${esc(s.title)}</span></button>`).join('')}<button type="button" data-act="open-small" data-gid="${g.id}" data-mid="${m.id}" class="nowrap text-[11px] font-bold t-acc px-1">+ 小目標を追加</button></div>
+              </div>`;
+            }).join('')}
+            <button type="button" data-act="open-med" data-gid="${g.id}" class="w-full h-10 rounded-2xl bg-white dark:bg-stone-900 border border-dashed border-[var(--accent-border)] text-xs font-bold text-stone-900 dark:text-stone-100">+ 中目標を追加</button>
+          </div>
+        </div>`;
+      }).join('') : '<p class="text-xs text-stone-400 text-center py-8 bg-white dark:bg-stone-900 rounded-3xl border">「+ 大目標」から目標を追加してください</p>';
+
+      const nEl = document.getElementById('treeNodes'), sEl = document.getElementById('treeSvg');
+      if (!nEl || !sEl) return;
+      let y = 24, nHtml = '', pHtml = '';
+      state.goals.forEach(g => {
+        const gp = goalPr(g);
+        nHtml += `<div data-tn="1" data-nt="major" data-gid="${g.id}" style="position:absolute;left:20px;top:${y}px;width:185px;height:64px" class="mc-node ${gp.pct === 100 ? 'mc-on' : 'mc-off'} rounded-2xl p-3 flex flex-col justify-between cursor-pointer"><div class="text-[9px] font-bold t-acc">MAJOR (${gp.pct}%)</div><div class="text-xs font-bold truncate">${esc(g.title)}</div></div>`;
+        let cy = y;
+        (g.mediumGoals || []).forEach(m => {
+          const mp = medPr(m);
+          nHtml += `<div data-tn="1" data-nt="med" data-gid="${g.id}" data-mid="${m.id}" style="position:absolute;left:240px;top:${cy}px;width:185px;height:64px" class="mc-node ${mp.pct === 100 ? 'mc-on' : 'mc-off'} rounded-2xl p-3 flex flex-col justify-between cursor-pointer"><div class="text-[9px] font-bold t-acc">MILESTONE (${mp.pct}%)</div><div class="text-xs font-bold truncate">${esc(m.title)}</div></div>`;
+          pHtml += `<path d="M 205 ${y + 32} L 240 ${cy + 32}" fill="none" stroke="${mp.pct === 100 ? 'var(--accent)' : '#333'}" stroke-width="2" />`;
+          (m.smallGoals || []).forEach(s => {
+            nHtml += `<div data-tn="1" data-nt="small" data-gid="${g.id}" data-mid="${m.id}" data-sid="${s.id}" style="position:absolute;left:460px;top:${cy}px;width:185px;height:64px" class="mc-node ${s.done ? 'mc-on' : 'mc-off'} rounded-2xl p-3 flex flex-col justify-between cursor-pointer"><div class="text-[9px] font-bold ${s.done ? 't-acc' : ''}">${s.done ? 'DONE' : 'STEP'}</div><div class="text-xs font-bold truncate">${esc(s.title)}</div></div>`;
+            pHtml += `<path d="M 425 ${cy + 32} L 460 ${cy + 32}" fill="none" stroke="${s.done ? 'var(--accent)' : '#333'}" stroke-width="2" />`;
+            cy += 80;
+          });
+          if (!(m.smallGoals || []).length) cy += 80;
+        });
+        y = Math.max(y + 96, cy + 24);
+      });
+      sEl.setAttribute('width', 680); sEl.setAttribute('height', Math.max(400, y)); sEl.innerHTML = pHtml;
+      nEl.style.width = '680px'; nEl.style.height = Math.max(400, y) + 'px'; nEl.innerHTML = nHtml;
+      document.getElementById('treeStage').style.transform = `translate3d(${tree.x}px,${tree.y}px,0) scale(${tree.scale})`;
+    }
+
+    function renderRewards(ws) {
+      const isPair = walletMode === 'pair';
+      const st = isPair ? ws.pair : ws.solo;
+      const avail = st.avail;
+      document.getElementById('btnWalletPair').className = isPair ? 'nowrap h-10 rounded-xl t-card t-acc text-xs font-bold flex items-center justify-center' : 'nowrap h-10 rounded-xl text-stone-500 text-xs font-bold flex items-center justify-center';
+      document.getElementById('btnWalletSolo').className = !isPair ? 'nowrap h-10 rounded-xl t-card t-acc text-xs font-bold flex items-center justify-center' : 'nowrap h-10 rounded-xl text-stone-500 text-xs font-bold flex items-center justify-center';
+      document.getElementById('pairSyncBox').classList.toggle('hidden', !isPair);
+      document.getElementById('btnPartnerQuickLog').textContent = `${state.pair.partnerName}の記録`;
+
+      const shPhotos = state.logs.filter(isSharedPhoto);
+      document.getElementById('sharedPhotoBadge').textContent = `${shPhotos.length}枚`;
+      document.getElementById('pairSharedPhotoStrip').innerHTML = shPhotos.length ? shPhotos.slice(0, 4).map(l => `<button type="button" data-act="open-lb" data-lid="${l.id}" data-scope="shared" class="aspect-square rounded-xl overflow-hidden border"><img src="${getPhoto(l)}" class="w-full h-full object-cover" /></button>`).join('') : '<p class="col-span-4 text-[11px] text-stone-400 text-center py-2">共有写真はまだありません</p>';
+
+      const totC = Math.max(1, ws.pair.my + ws.pair.pt), myR = Math.round(ws.pair.my / totC * 100);
+      document.getElementById('walletCardBox').innerHTML = isPair
+        ? `<div class="bg-stone-950 border border-stone-800 rounded-3xl p-5 text-stone-100 space-y-3"><div class="flex justify-between"><div><div class="text-[11px] text-stone-400">SHARED BALANCE</div><div class="text-4xl font-bold mt-1">${avail}<span class="text-sm text-stone-400 ml-1">pt</span></div></div><div class="text-right text-xs text-stone-400"><div>累計: ${ws.pair.earned}pt</div><div>交換済: ${ws.pair.spent}pt</div></div></div><div class="space-y-1.5"><div class="flex justify-between text-[11px]"><span>${esc(state.pair.myName)}: ${ws.pair.my}pt (${myR}%)</span><span class="text-[#D49BAE]">${esc(state.pair.partnerName)}: ${ws.pair.pt}pt (${100 - myR}%)</span></div><div class="w-full h-2 rounded-full bg-stone-800 overflow-hidden flex"><div class="h-full bg-[var(--accent)]" style="width:${myR}%"></div><div class="h-full bg-[#9E6B7B]" style="width:${100 - myR}%"></div></div></div></div>`
+        : `<div class="bg-stone-950 border border-stone-800 rounded-3xl p-5 text-stone-100 flex justify-between items-center"><div><div class="text-[11px] text-stone-400">PERSONAL BALANCE</div><div class="text-4xl font-bold mt-1">${avail}<span class="text-sm text-stone-400 ml-1">pt</span></div></div><div class="text-right text-xs text-stone-400"><div>累計: ${ws.solo.earned}pt</div><div>交換済: ${ws.solo.spent}pt</div></div></div>`;
+
+      let rHtml = '';
+      (state.tieredRewards || []).filter(t => (t.wallet || 'solo') === walletMode).forEach(tr => {
+        const steps = [...(tr.steps || [])].sort((a, b) => Number(a.cost) - Number(b.cost));
+        rHtml += `<div class="t-card rounded-3xl p-4 border space-y-3">
+          <div class="flex items-center justify-between gap-2"><div class="font-bold text-sm truncate">${esc(tr.title)}</div><button type="button" data-act="edit-tiered" data-id="${tr.id}" class="nowrap px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-[11px] font-semibold">編集</button></div>
+          <div class="space-y-2">${steps.map((s, i) => {
+            const ok = avail >= Number(s.cost);
+            return `<div class="p-3 rounded-2xl border ${ok ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]' : 'border-[var(--border-card)] bg-[var(--bg-page)]'} flex items-center justify-between gap-2"><div class="min-w-0"><span class="nowrap text-[10px] font-bold px-1.5 py-0.5 rounded ${ok ? 't-acc-bg' : 'bg-stone-200 dark:bg-stone-800'}">Step${i + 1}</span> <span class="text-xs font-bold t-acc">${s.cost}pt</span> <span class="text-xs font-bold">${esc(s.label)}</span></div><button type="button" data-act="redeem-tier" data-tid="${tr.id}" data-sid="${s.id}" ${ok ? '' : 'disabled'} class="nowrap px-3 h-8 rounded-xl text-xs font-bold ${ok ? 't-btn' : 'bg-stone-200 dark:bg-stone-800 text-stone-400'}">${ok ? '交換する' : `あと${s.cost - avail}pt`}</button></div>`;
+          }).join('')}</div>
+        </div>`;
+      });
+      (state.rewards || []).filter(r => (r.wallet || 'solo') === walletMode).forEach(r => {
+        const ok = avail >= r.cost;
+        rHtml += `<div class="t-card rounded-3xl p-4 border flex items-center justify-between gap-2"><div><div class="text-sm font-bold">${esc(r.title)}</div><div class="text-xs t-acc font-semibold">必要: ${r.cost}pt</div></div><button type="button" data-act="redeem" data-id="${r.id}" ${ok ? '' : 'disabled'} class="nowrap px-3.5 h-9 rounded-xl text-xs font-bold ${ok ? 't-btn' : 'bg-stone-100 dark:bg-stone-800 text-stone-400'}">${ok ? '受け取る' : `あと${r.cost - avail}pt`}</button></div>`;
+      });
+      document.getElementById('rewardsList').innerHTML = rHtml || '<p class="text-xs text-stone-400 text-center py-6 t-card rounded-3xl border">ご褒美を追加してください</p>';
+
+      document.getElementById('habitRateList').innerHTML = state.habits.map(h => `<div class="flex items-center justify-between p-2.5 rounded-2xl bg-[var(--bg-page)] border border-[var(--border-card)] text-xs"><span class="font-bold">${esc(h.name)}</span><span class="text-stone-500">${h.unitAmt}${h.type === 'steps' ? '歩' : '分'}=${h.unitPts}pt +${h.basePts}pt</span></div>`).join('');
+      document.getElementById('redeemHistory').innerHTML = state.redemptions.length ? state.redemptions.slice(0, 10).map(x => `<div class="flex justify-between text-xs py-1.5 border-b border-[var(--border-card)]"><span>${esc(x.title)}</span><span class="text-stone-400">${esc(x.date)} (-${x.cost}pt)</span></div>`).join('') : '<p class="text-xs text-stone-400">交換履歴はありません</p>';
+    }
+
+    function openModal(id) {
+      document.querySelectorAll('.mbox').forEach(b => b.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      const bd = document.getElementById('backdrop'); bd.classList.remove('hidden'); bd.classList.add('flex');
+    }
+    function closeModal() {
+      const bd = document.getElementById('backdrop'); bd.classList.add('hidden'); bd.classList.remove('flex');
+    }
+
+    function renderAlbumModal() {
+      const all = state.logs.filter(hasPhoto), sh = all.filter(isSharedPhoto);
+      document.getElementById('mAlbumTitle').textContent = albumFilter === 'shared' ? 'ふたりで共有アルバム' : albumFilter === 'all' ? '全記録アルバム' : '習慣アルバム';
+      document.getElementById('btnAlbumSelectMode').textContent = albumSelMode ? '完了' : '選択して削除';
+      document.getElementById('albumSelectBar').classList.toggle('hidden', !albumSelMode);
+      document.getElementById('mAlbumFilter').innerHTML = [
+        `<button type="button" data-act="album-filter" data-hid="shared" class="nowrap px-3 py-1.5 rounded-xl text-xs font-semibold ${albumFilter === 'shared' ? 't-btn' : 'bg-stone-100 dark:bg-stone-800'}">共有 (${sh.length})</button>`,
+        `<button type="button" data-act="album-filter" data-hid="all" class="nowrap px-3 py-1.5 rounded-xl text-xs font-semibold ${albumFilter === 'all' ? 't-btn' : 'bg-stone-100 dark:bg-stone-800'}">すべて (${all.length})</button>`,
+        ...state.habits.map(h => `<button type="button" data-act="album-filter" data-hid="${h.id}" class="nowrap px-3 py-1.5 rounded-xl text-xs font-semibold ${albumFilter === h.id ? 't-btn' : 'bg-stone-100 dark:bg-stone-800'}">${esc(h.name)}</button>`)
+      ].join('');
+      const list = albumFilter === 'shared' ? sh : albumFilter === 'all' ? all : all.filter(l => l.habitId === albumFilter);
+      document.getElementById('albumSelCount').textContent = `${selPhotos.size}枚選択中`;
+      document.getElementById('btnAlbumDeleteSel').disabled = selPhotos.size === 0;
+      document.getElementById('mAlbumGrid').innerHTML = list.length ? list.map(l => {
+        const chk = selPhotos.has(l.id);
+        return `<button type="button" data-act="${albumSelMode ? 'album-toggle-photo' : 'open-lb'}" data-lid="${l.id}" data-scope="${albumFilter}" class="relative aspect-square rounded-2xl overflow-hidden border ${albumSelMode && chk ? 'border-2 border-rose-600' : 'border-stone-200 dark:border-stone-700'}"><img src="${getPhoto(l)}" class="w-full h-full object-cover" />${albumSelMode ? `<span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${chk ? 'bg-rose-700 text-white' : 'bg-black/60 text-transparent'}">✓</span>` : ''}</button>`;
+      }).join('') : '<p class="col-span-3 text-xs text-stone-400 text-center py-8">写真はありません</p>';
+    }
+
+    function openLightbox(lid, scope) {
+      lbList = state.logs.filter(l => hasPhoto(l) && (scope === 'all' ? true : scope === 'shared' ? isSharedPhoto(l) : l.habitId === scope));
+      if (!lbList.length) return;
+      lbIdx = Math.max(0, lbList.findIndex(l => l.id === lid));
+      renderLightbox(); openModal('m-lightbox');
+    }
+    function renderLightbox() {
+      const l = lbList[lbIdx]; if (!l) return;
+      const h = state.habits.find(x => x.id === l.habitId) || { name: '習慣' };
+      document.getElementById('lbHabit').textContent = `${h.name} (${lbIdx + 1}/${lbList.length})`;
+      document.getElementById('lbWhoBadge').textContent = l.who === 'partner' ? state.pair.partnerName : state.pair.myName;
+      document.getElementById('lbDate').textContent = l.date;
+      document.getElementById('btnLbShare').textContent = isSharedPhoto(l) ? '共有中' : '非公開';
+      document.getElementById('lbImg').src = getPhoto(l) || '';
+      document.getElementById('lbMood').textContent = l.mood || '';
+      document.getElementById('lbAmount').textContent = `${l.steps > 0 ? l.steps + '歩' : l.mins + '分'} (+${l.pts}pt)`;
+      document.getElementById('lbNote').textContent = l.note || '';
+    }
+
+    function addTierRow(cost = '', label = '') {
+      const box = document.getElementById('fTierRows');
+      const d = document.createElement('div'); d.className = 'tier-row flex items-center gap-1.5';
+      d.innerHTML = `<span class="text-[11px] font-bold t-acc w-10">Step${box.children.length + 1}</span><input type="number" class="tier-cost w-20 h-10 rounded-xl border bg-[var(--bg-page)] px-2 text-xs font-bold" placeholder="pt" value="${esc(cost)}" /><input type="text" class="tier-label flex-1 h-10 rounded-xl border bg-[var(--bg-page)] px-2.5 text-xs font-semibold" placeholder="ご褒美内容" value="${esc(label)}" /><button type="button" data-act="tier-del-row" class="w-8 h-10 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs">✕</button>`;
+      box.appendChild(d);
+    }
+
+    function updateTimerUI() {
+      const mm = String(Math.floor(tmSec / 60)).padStart(2, '0'), ss = String(tmSec % 60).padStart(2, '0');
+      document.getElementById('tmDisplay').textContent = `${mm}:${ss}`;
+      document.getElementById('miniTmTime').textContent = `${mm}:${ss}`;
+      const hid = document.getElementById('fTimerHabit').value;
+      const pts = tmSec > 0 ? calcPts(hid, Math.max(1, Math.round(tmSec / 60))) : 0;
+      document.getElementById('tmPts').textContent = `+${pts}pt`;
+      document.getElementById('btnTmFinish').textContent = `完了して記録する (+${pts}pt)`;
+    }
+
+    document.addEventListener('click', async e => {
+      if (e.target.id === 'backdrop') return closeModal();
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const act = btn.dataset.act;
+
+      if (act === 'close') closeModal();
+      else if (act === 'open-palette') { applyTheme(); openModal('m-palette'); }
+      else if (act === 'set-theme-color') { state.themeColor = btn.dataset.color; await save(); applyTheme(); }
+      else if (act === 'set-tone') { state.themeTone = Number(btn.dataset.tone); await save(); applyTheme(); }
+      else if (act === 'toggle-theme') { state.darkMode = !state.darkMode; await save(); applyTheme(); toast(state.darkMode ? 'ダークモード' : 'ライトモード'); }
+      else if (act === 'quick-steps') await addSteps(1000, 'ウォーキング歩数', 10);
+      else if (act === 'wallet-mode') { walletMode = btn.dataset.mode; render(); }
+      else if (act === 'tab') {
+        curTab = btn.dataset.tab;
+        ['home', 'calendar', 'goals', 'rewards'].forEach(t => {
+          document.getElementById(`view-${t}`).classList.toggle('hidden', t !== curTab);
+          document.getElementById(`nav-${t}`).className = t === curTab ? 'nowrap flex flex-col items-center justify-center gap-1 t-acc font-bold' : 'nowrap flex flex-col items-center justify-center gap-1 text-stone-400 font-semibold';
+        });
+      }
+      else if (act === 'goal-mode') {
+        goalMode = btn.dataset.mode;
+        document.getElementById('goalsList').classList.toggle('hidden', goalMode !== 'list');
+        document.getElementById('goalsTreeWrap').classList.toggle('hidden', goalMode !== 'tree');
+        document.getElementById('btnGoalModeList').className = goalMode === 'list' ? 'nowrap px-3 py-1.5 rounded-xl bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-100 border-b-2 border-[var(--accent)]' : 'nowrap px-3 py-1.5 rounded-xl text-stone-600 dark:text-stone-400';
+        document.getElementById('btnGoalModeTree').className = goalMode === 'tree' ? 'nowrap px-3 py-1.5 rounded-xl bg-white dark:bg-stone-800 text-stone-950 dark:text-stone-100 border-b-2 border-[var(--accent)]' : 'nowrap px-3 py-1.5 rounded-xl text-stone-600 dark:text-stone-400';
+      }
+      else if (act === 'tree-zoom') { tree.scale = Math.min(1.5, Math.max(0.5, tree.scale + Number(btn.dataset.z))); document.getElementById('treeStage').style.transform = `translate3d(${tree.x}px,${tree.y}px,0) scale(${tree.scale})`; }
+      else if (act === 'tree-reset') { tree.x = 24; tree.y = 36; tree.scale = 0.92; document.getElementById('treeStage').style.transform = `translate3d(24px,36px,0) scale(0.92)`; }
+      else if (act === 'subview') {
+        subView = btn.dataset.sub;
+        ['logs', 'album', 'map'].forEach(s => document.getElementById('sub' + s[0].toUpperCase() + s.slice(1)).classList.toggle('hidden', subView !== s));
+        document.getElementById('btnSubLogs').className = subView === 'logs' ? 'nowrap px-2.5 py-1 rounded-xl t-card font-bold' : 'nowrap px-2.5 py-1 rounded-xl text-stone-500';
+        document.getElementById('btnSubAlbum').className = subView === 'album' ? 'nowrap px-2.5 py-1 rounded-xl t-card font-bold' : 'nowrap px-2.5 py-1 rounded-xl text-stone-500';
+        document.getElementById('btnSubMap').className = subView === 'map' ? 'nowrap px-2.5 py-1 rounded-xl t-card font-bold' : 'nowrap px-2.5 py-1 rounded-xl text-stone-500';
+      }
+      else if (act === 'open-album') { albumFilter = btn.dataset.hid || 'shared'; albumSelMode = false; selPhotos.clear(); renderAlbumModal(); openModal('m-album'); }
+      else if (act === 'album-filter') { albumFilter = btn.dataset.hid; selPhotos.clear(); renderAlbumModal(); }
+      else if (act === 'album-select-toggle') { albumSelMode = !albumSelMode; selPhotos.clear(); renderAlbumModal(); }
+      else if (act === 'album-toggle-photo') { const id = btn.dataset.lid; selPhotos.has(id) ? selPhotos.delete(id) : selPhotos.add(id); renderAlbumModal(); }
+      else if (act === 'album-select-all') {
+        const list = state.logs.filter(l => hasPhoto(l) && (albumFilter === 'shared' ? isSharedPhoto(l) : albumFilter === 'all' ? true : l.habitId === albumFilter));
+        if (selPhotos.size === list.length) selPhotos.clear(); else list.forEach(l => selPhotos.add(l.id));
+        renderAlbumModal();
+      }
+      else if (act === 'album-delete-selected') {
+        for (const l of state.logs) if (selPhotos.has(l.id)) { if (l.photoId) await idbDelPhoto(l.photoId); l.photoId = null; l.photo = null; }
+        selPhotos.clear(); albumSelMode = false; await save(); render(); renderAlbumModal(); toast('選択した写真を削除しました');
+      }
+      else if (act === 'open-lb') openLightbox(btn.dataset.lid, btn.dataset.scope || 'all');
+      else if (act === 'lb-nav') { lbIdx = (lbIdx + Number(btn.dataset.dir) + lbList.length) % lbList.length; renderLightbox(); }
+      else if (act === 'lb-toggle-share') { const l = state.logs.find(x => x.id === lbList[lbIdx].id); if (l) { l.sharedPhoto = !isSharedPhoto(l); await save(); render(); renderLightbox(); } }
+      else if (act === 'lb-delete-photo') {
+        const l = state.logs.find(x => x.id === lbList[lbIdx].id);
+        if (l) { if (l.photoId) await idbDelPhoto(l.photoId); l.photoId = null; l.photo = null; }
+        await save(); render(); lbList.splice(lbIdx, 1); if (!lbList.length) closeModal(); else { lbIdx %= lbList.length; renderLightbox(); }
+      }
+      else if (act === 'pick-log-photo') document.getElementById('fLogPhotoInput').click();
+      else if (act === 'clear-log-photo') { draftLogPhoto = null; document.getElementById('fLogPhotoEmpty').classList.remove('hidden'); document.getElementById('fLogPhotoPreviewBox').classList.add('hidden'); }
+      else if (act === 'pick-tm-photo') document.getElementById('fTmPhotoInput').click();
+      else if (act === 'clear-tm-photo') { draftTmPhoto = null; document.getElementById('fTmPhotoEmpty').classList.remove('hidden'); document.getElementById('fTmPhotoPreviewBox').classList.add('hidden'); }
+      else if (act === 'open-habit' || act === 'edit-habit') {
+        const h = act === 'edit-habit' ? state.habits.find(x => x.id === btn.dataset.id) : null;
+        document.getElementById('mHabitTitle').textContent = h ? '習慣を編集' : '新しい習慣を追加';
+        document.getElementById('fHabitId').value = h ? h.id : '';
+        document.getElementById('fHabitName').value = h ? h.name : '';
+        document.getElementById('fHabitType').value = h ? h.type : 'time';
+        document.getElementById('fHabitWallet').value = h ? h.wallet : 'pair';
+        document.getElementById('fUnitAmt').value = h ? h.unitAmt : 20;
+        document.getElementById('fUnitPts').value = h ? h.unitPts : 15;
+        document.getElementById('fBasePts').value = h ? h.basePts : 10;
+        document.getElementById('btnDelHabit').classList.toggle('hidden', !h);
+        selIcon = h ? h.icon : 'dumbbell'; selColor = h ? h.color : 'sage';
+        document.getElementById('fIconGrid').innerHTML = Object.keys(ICONS).slice(0, 12).map(ic => `<button type="button" data-act="pick-icon" data-v="${ic}" class="h-10 rounded-xl border flex items-center justify-center ${ic === selIcon ? 'border-[var(--accent)] bg-[var(--accent-soft)] t-acc' : 'border-stone-200 dark:border-stone-700'}">${svg(ic, 18)}</button>`).join('');
+        document.getElementById('fColorGrid').innerHTML = Object.keys(COLORS).map(ck => `<button type="button" data-act="pick-color" data-v="${ck}" class="h-10 rounded-xl border flex items-center justify-center ${ck === selColor ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-stone-200 dark:border-stone-700'}"><span class="w-4 h-4 rounded-full ${COLORS[ck].dot}"></span></button>`).join('');
+        openModal('m-habit');
+      }
+      else if (act === 'pick-icon') { selIcon = btn.dataset.v; document.querySelectorAll('[data-act="pick-icon"]').forEach(b => b.className = `h-10 rounded-xl border flex items-center justify-center ${b.dataset.v === selIcon ? 'border-[var(--accent)] bg-[var(--accent-soft)] t-acc' : 'border-stone-200 dark:border-stone-700'}`); }
+      else if (act === 'pick-color') { selColor = btn.dataset.v; document.querySelectorAll('[data-act="pick-color"]').forEach(b => b.className = `h-10 rounded-xl border flex items-center justify-center ${b.dataset.v === selColor ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-stone-200 dark:border-stone-700'}`); }
+      else if (act === 'save-habit') {
+        const name = document.getElementById('fHabitName').value.trim(); if (!name) return toast('習慣名を入力してください');
+        const id = document.getElementById('fHabitId').value, obj = { name, type: document.getElementById('fHabitType').value, wallet: document.getElementById('fHabitWallet').value, icon: selIcon, color: selColor, unitAmt: Number(document.getElementById('fUnitAmt').value) || 10, unitPts: Number(document.getElementById('fUnitPts').value) || 0, basePts: Number(document.getElementById('fBasePts').value) || 0 };
+        if (id) Object.assign(state.habits.find(x => x.id === id) || {}, obj); else state.habits.push({ id: 'h' + Date.now(), ...obj });
+        await save(); closeModal(); render(); toast('習慣を保存しました');
+      }
+      else if (act === 'del-habit') { state.habits = state.habits.filter(x => x.id !== document.getElementById('fHabitId').value); await save(); closeModal(); render(); }
+      else if (act === 'open-log') {
+        if (!state.habits.length) return toast('先に習慣を追加してください');
+        document.getElementById('fLogWho').innerHTML = `<option value="me">${esc(state.pair.myName)}</option><option value="partner">${esc(state.pair.partnerName)}</option>`;
+        document.getElementById('fLogWho').value = btn.dataset.who === 'partner' ? 'partner' : 'me';
+        const sel = document.getElementById('fLogHabit'); sel.innerHTML = state.habits.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('');
+        if (btn.dataset.hid) sel.value = btn.dataset.hid;
+        document.getElementById('fLogDate').value = btn.dataset.date || dayStr(0);
+        document.getElementById('fLogNote').value = ''; draftLogPhoto = null;
+        document.getElementById('fLogPhotoEmpty').classList.remove('hidden'); document.getElementById('fLogPhotoPreviewBox').classList.add('hidden');
+        document.getElementById('fMoodGrid').innerHTML = MOODS.map(m => `<button type="button" data-act="mood" data-v="${m}" class="h-9 px-2.5 rounded-xl border text-xs ${m === selMood ? 'border-[var(--accent)] bg-[var(--accent-soft)] t-acc font-bold' : 'border-stone-200 dark:border-stone-700'}">${m}</button>`).join('');
+        const h = state.habits.find(x => x.id === sel.value);
+        document.getElementById('boxLogMins').classList.toggle('hidden', h && h.type === 'steps');
+        document.getElementById('boxLogSteps').classList.toggle('hidden', !(h && h.type === 'steps'));
+        openModal('m-log');
+      }
+      else if (act === 'qmins') document.getElementById('fLogMins').value = btn.dataset.m;
+      else if (act === 'qsteps') document.getElementById('fLogSteps').value = btn.dataset.s;
+      else if (act === 'mood') { selMood = btn.dataset.v; document.querySelectorAll('[data-act="mood"]').forEach(b => b.className = `h-9 px-2.5 rounded-xl border text-xs ${b.dataset.v === selMood ? 'border-[var(--accent)] bg-[var(--accent-soft)] t-acc font-bold' : 'border-stone-200 dark:border-stone-700'}`); }
+      else if (act === 'save-log') {
+        const hid = document.getElementById('fLogHabit').value, h = state.habits.find(x => x.id === hid); if (!h) return;
+        const isS = h.type === 'steps', steps = isS ? Number(document.getElementById('fLogSteps').value) || 0 : 0;
+        const mins = isS ? Math.max(5, Math.round(steps / 110)) : Number(document.getElementById('fLogMins').value) || 30;
+        const pts = calcPts(hid, isS ? steps : mins), lid = 'l' + Date.now();
+        state.logs.unshift({ id: lid, habitId: hid, date: document.getElementById('fLogDate').value || dayStr(0), mins, steps, who: document.getElementById('fLogWho').value, wallet: document.getElementById('fLogWallet').value, sharedPhoto: !!draftLogPhoto && document.getElementById('fLogSharePhoto').checked, mood: selMood, note: document.getElementById('fLogNote').value.trim(), pts, photoId: draftLogPhoto ? 'ph_' + lid : null, photo: draftLogPhoto });
+        draftLogPhoto = null; await save(); closeModal(); render(); toast(`+${pts}pt 記録しました`);
+      }
+      else if (act === 'del-log') {
+        const l = state.logs.find(x => x.id === btn.dataset.id); if (l && l.photoId) await idbDelPhoto(l.photoId);
+        state.logs = state.logs.filter(x => x.id !== btn.dataset.id); await save(); render();
+      }
+      else if (act === 'open-timer') {
+        if (!state.habits.length) return toast('先に習慣を追加してください');
+        document.getElementById('miniTimerBar').classList.add('hidden');
+        document.getElementById('fTimerHabit').innerHTML = state.habits.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('');
+        updateTimerUI(); openModal('m-timer');
+      }
+      else if (act === 'tm-minimize') { closeModal(); if (tmSec > 0 || tmTimer) document.getElementById('miniTimerBar').classList.remove('hidden'); }
+      else if (act === 'tm-toggle') {
+        if (tmTimer) { clearInterval(tmTimer); tmTimer = null; document.getElementById('btnTmToggle').textContent = '再開'; }
+        else { tmTimer = setInterval(() => { tmSec++; updateTimerUI(); }, 1000); document.getElementById('btnTmToggle').textContent = '一時停止'; }
+      }
+      else if (act === 'tm-reset') { clearInterval(tmTimer); tmTimer = null; tmSec = 0; document.getElementById('btnTmToggle').textContent = 'スタート'; updateTimerUI(); }
+      else if (act === 'tm-finish') {
+        clearInterval(tmTimer); tmTimer = null;
+        const hid = document.getElementById('fTimerHabit').value, mins = Math.max(1, Math.round(tmSec / 60)), pts = calcPts(hid, mins), lid = 'l' + Date.now();
+        state.logs.unshift({ id: lid, habitId: hid, date: dayStr(0), mins, steps: 0, who: 'me', wallet: 'pair', sharedPhoto: !!draftTmPhoto && document.getElementById('fTmSharePhoto').checked, mood: '集中できた', note: `タイマー計測 ${mins}分`, pts, photoId: draftTmPhoto ? 'ph_' + lid : null, photo: draftTmPhoto });
+        tmSec = 0; draftTmPhoto = null; document.getElementById('btnTmToggle').textContent = 'スタート';
+        await save(); closeModal(); render(); toast(`+${pts}pt 記録完了`);
+      }
+      else if (act === 'cal-nav') { calM += Number(btn.dataset.dir); if (calM < 0) { calM = 11; calY--; } else if (calM > 11) { calM = 0; calY++; } renderCalendar(); }
+      else if (act === 'cal-today') { const d = new Date(); calY = d.getFullYear(); calM = d.getMonth(); selDate = dayStr(0); renderCalendar(); }
+      else if (act === 'cal-day') { selDate = btn.dataset.date; renderCalendar(); }
+      else if (act === 'open-major') { document.getElementById('fMajorTitle').value = ''; openModal('m-major'); }
+      else if (act === 'save-major') {
+        const title = document.getElementById('fMajorTitle').value.trim(); if (!title) return;
+        if (document.getElementById('fMajorPin').checked) state.goals.forEach(g => g.pinned = false);
+        state.goals.push({ id: 'g' + Date.now(), title, deadline: document.getElementById('fMajorDate').value, pinned: document.getElementById('fMajorPin').checked, collapsed: false, mediumGoals: [] });
+        await save(); closeModal(); render();
+      }
+      else if (act === 'toggle-goal-fold') { const g = state.goals.find(x => x.id === btn.dataset.gid); if (g) { g.collapsed = !g.collapsed; await save(); renderGoals(); } }
+      else if (act === 'del-major') { state.goals = state.goals.filter(g => g.id !== btn.dataset.gid); await save(); render(); }
+      else if (act === 'open-med' || act === 'open-small') {
+        document.getElementById('mSubGoalTitle').textContent = act === 'open-med' ? '中目標を追加' : '小目標を追加';
+        document.getElementById('fSubType').value = act === 'open-med' ? 'med' : 'small';
+        document.getElementById('fSubMajorId').value = btn.dataset.gid;
+        document.getElementById('fSubMedId').value = btn.dataset.mid || '';
+        document.getElementById('fSubText').value = ''; openModal('m-subgoal');
+      }
+      else if (act === 'save-subgoal') {
+        const txt = document.getElementById('fSubText').value.trim(); if (!txt) return;
+        const g = state.goals.find(x => x.id === document.getElementById('fSubMajorId').value); if (!g) return;
+        if (document.getElementById('fSubType').value === 'med') g.mediumGoals.push({ id: 'm' + Date.now(), title: txt, smallGoals: [] });
+        else { const m = g.mediumGoals.find(x => x.id === document.getElementById('fSubMedId').value); if (m) m.smallGoals.push({ id: 's' + Date.now(), title: txt, done: false }); }
+        await save(); closeModal(); render();
+      }
+      else if (act === 'toggle-small') {
+        const g = state.goals.find(x => x.id === btn.dataset.gid), m = g && g.mediumGoals.find(x => x.id === btn.dataset.mid), s = m && m.smallGoals.find(x => x.id === btn.dataset.sid);
+        if (s) { s.done = !s.done; await save(); render(); }
+      }
+      else if (act === 'open-reward') { document.getElementById('fRwWallet').value = walletMode; document.getElementById('fRwTitle').value = ''; openModal('m-reward'); }
+      else if (act === 'save-reward') {
+        const title = document.getElementById('fRwTitle').value.trim(); if (!title) return;
+        state.rewards.push({ id: 'r' + Date.now(), title, cost: Number(document.getElementById('fRwCost').value) || 30, icon: 'bag', wallet: document.getElementById('fRwWallet').value });
+        await save(); closeModal(); render();
+      }
+      else if (act === 'redeem') {
+        const r = state.rewards.find(x => x.id === btn.dataset.id); if (!r) return;
+        state.redemptions.unshift({ id: 'rd' + Date.now(), title: r.title, cost: r.cost, wallet: r.wallet || 'solo', date: dayStr(0) });
+        await save(); render(); toast(`「${r.title}」と交換しました`);
+      }
+      else if (act === 'open-tiered-reward' || act === 'edit-tiered') {
+        const tr = act === 'edit-tiered' ? state.tieredRewards.find(x => x.id === btn.dataset.id) : null;
+        document.getElementById('fTierId').value = tr ? tr.id : '';
+        document.getElementById('fTierWallet').value = tr ? tr.wallet : walletMode;
+        document.getElementById('fTierName').value = tr ? tr.title : '';
+        document.getElementById('btnDelTiered').classList.toggle('hidden', !tr);
+        document.getElementById('fTierRows').innerHTML = '';
+        if (tr) tr.steps.forEach(s => addTierRow(s.cost, s.label)); else { addTierRow(10, '1,000円分お買い物'); addTierRow(30, '3,000円分お買い物'); }
+        openModal('m-tiered');
+      }
+      else if (act === 'tier-add-row') addTierRow('', '');
+      else if (act === 'tier-del-row') { const r = document.getElementById('fTierRows'); if (r.children.length > 1) btn.closest('.tier-row').remove(); }
+      else if (act === 'save-tiered') {
+        const title = document.getElementById('fTierName').value.trim(); if (!title) return;
+        const steps = [];
+        document.querySelectorAll('#fTierRows .tier-row').forEach((r, i) => {
+          const cost = Number(r.querySelector('.tier-cost').value) || 0, label = r.querySelector('.tier-label').value.trim();
+          if (cost > 0 && label) steps.push({ id: 'ts' + Date.now() + i, cost, label });
+        });
+        if (!steps.length) return;
+        const tid = document.getElementById('fTierId').value, obj = { title, wallet: document.getElementById('fTierWallet').value, icon: 'bag', steps };
+        if (tid) Object.assign(state.tieredRewards.find(x => x.id === tid) || {}, obj); else state.tieredRewards.push({ id: 'tr' + Date.now(), ...obj });
+        await save(); closeModal(); render();
+      }
+      else if (act === 'del-tiered') { state.tieredRewards = state.tieredRewards.filter(x => x.id !== document.getElementById('fTierId').value); await save(); closeModal(); render(); }
+      else if (act === 'redeem-tier') {
+        const tr = state.tieredRewards.find(x => x.id === btn.dataset.tid), st = tr && tr.steps.find(s => s.id === btn.dataset.sid); if (!st) return;
+        state.redemptions.unshift({ id: 'rd' + Date.now(), title: `${tr.title}（${st.label}）`, cost: st.cost, wallet: tr.wallet || 'solo', date: dayStr(0) });
+        await save(); render(); toast(`「${st.label}」と交換しました`);
+      }
+      else if (act === 'open-pair-setup') {
+        document.getElementById('fMyName').value = state.pair.myName;
+        document.getElementById('fPartnerName').value = state.pair.partnerName;
+        document.getElementById('fAllToPair').checked = !!state.pair.allToPair;
+        openModal('m-pair-setup');
+      }
+      else if (act === 'save-pair-setup') {
+        state.pair.myName = document.getElementById('fMyName').value.trim() || '自分';
+        state.pair.partnerName = document.getElementById('fPartnerName').value.trim() || 'パートナー';
+        state.pair.allToPair = document.getElementById('fAllToPair').checked;
+        await save(); closeModal(); render();
+      }
+      else if (act === 'open-pair-sync') {
+        const ws = getWallets();
+        const code = 'HFPAIR:' + btoa(unescape(encodeURIComponent(JSON.stringify({ sender: state.pair.myName, pts: ws.pair.my, ts: Date.now() }))));
+        document.getElementById('fSyncExportCode').value = code;
+        document.getElementById('fSyncImportCode').value = '';
+        openModal('m-pair-sync');
+      }
+      else if (act === 'copy-pair-code') { const ta = document.getElementById('fSyncExportCode'); ta.select(); document.execCommand('copy'); toast('同期コードをコピーしました'); }
+      else if (act === 'import-pair-code') {
+        const raw = document.getElementById('fSyncImportCode').value.trim();
+        if (!raw.startsWith('HFPAIR:')) return toast('無効なコードです');
+        try {
+          const d = JSON.parse(decodeURIComponent(escape(atob(raw.slice(7)))));
+          const diff = (Number(d.pts) || 0) - getWallets().pair.pt;
+          if (diff > 0) {
+            state.logs.unshift({ id: 'l' + Date.now(), habitId: (state.habits[0] || { id: 'h1' }).id, date: dayStr(0), mins: 30, steps: 0, who: 'partner', wallet: 'pair', sharedPhoto: false, mood: 'ちょうど良い', note: `${d.sender || 'パートナー'}同期`, pts: diff, photoId: null, photo: null });
+            await save(); closeModal(); render(); toast(`+${diff}pt 取り込みました`);
+          } else toast('最新です');
+        } catch { toast('読み取りに失敗しました'); }
+      }
+      else if (act === 'sim-partner-pts') {
+        const lid = 'l' + Date.now();
+        state.logs.unshift({ id: lid, habitId: (state.habits[0] || { id: 'h1' }).id, date: dayStr(0), mins: 30, steps: 0, who: 'partner', wallet: 'pair', sharedPhoto: true, mood: '集中できた', note: `${state.pair.partnerName}の記録＆共有写真`, pts: 25, photoId: 'ph_' + lid, photo: samplePhoto('PAIR SYNC +25PT', state.pair.partnerName, '#2D241C', '#12100E') });
+        await save(); render(); toast(`${state.pair.partnerName}から +25pt 受信しました`);
+      }
+      else if (act === 'open-settings') { document.getElementById('fStepGoalInput').value = state.dailyStepGoal || 8000; updateStorageUI(); openModal('m-settings'); }
+      else if (act === 'export-backup') {
+        const photos = {}; state.logs.forEach(l => { const s = getPhoto(l); if (s) photos[l.photoId || ('ph_' + l.id)] = s; });
+        const blob = new Blob([JSON.stringify({ app: 'HabitFlow', exportedAt: new Date().toISOString(), state, photos }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `HabitFlow_backup_${dayStr(0)}.json`; a.click();
+        toast('バックアップファイルを保存しました');
+      }
+      else if (act === 'pick-backup-file') document.getElementById('fBackupImportInput').click();
+      else if (act === 'cancel-restore-backup') { pendingBackup = null; document.getElementById('backupConfirmBox').classList.add('hidden'); }
+      else if (act === 'confirm-restore-backup' && pendingBackup) {
+        await idbClearPhotos();
+        for (const [k, v] of Object.entries(pendingBackup.photos || {})) await idbPutPhoto(k, v);
+        state = { ...defaultData(), ...pendingBackup.state };
+        pendingBackup = null; document.getElementById('backupConfirmBox').classList.add('hidden');
+        await save(); closeModal(); render(); toast('バックアップから復元しました');
+      }
+      else if (act === 'save-step-goal') { state.dailyStepGoal = Number(document.getElementById('fStepGoalInput').value) || 8000; await save(); render(); toast('目標歩数を保存しました'); }
+      else if (act === 'test-steps') { await addSteps(3000, 'ウォーキング歩数', 28); closeModal(); }
+      else if (act === 'copy-sync-url') { const t = document.createElement('textarea'); t.value = location.href.split('?')[0] + '?steps=8500'; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); toast('連携URLをコピーしました'); }
+      else if (act === 'reset-sample') { await idbClearPhotos(); state = defaultData(); await save(); closeModal(); render(); toast('サンプルに戻しました'); }
+      else if (act === 'ask-clear-all') document.getElementById('clearAllConfirmBox').classList.remove('hidden');
+      else if (act === 'cancel-clear-all') document.getElementById('clearAllConfirmBox').classList.add('hidden');
+      else if (act === 'confirm-clear-all') { await idbClearPhotos(); state = { ...defaultData(), habits: [], logs: [], goals: [], tieredRewards: [], rewards: [], redemptions: [] }; document.getElementById('clearAllConfirmBox').classList.add('hidden'); await save(); closeModal(); render(); toast('初期化しました'); }
+    });
+
+    document.getElementById('paletteToneSlider').addEventListener('input', async e => { state.themeTone = Number(e.target.value); applyTheme(); await save(); });
+    document.getElementById('fLogPhotoInput').addEventListener('change', async e => {
+      try { draftLogPhoto = await compressImg(e.target.files[0]); document.getElementById('fLogPhotoImg').src = draftLogPhoto; document.getElementById('fLogPhotoEmpty').classList.add('hidden'); document.getElementById('fLogPhotoPreviewBox').classList.remove('hidden'); } catch {}
+    });
+    document.getElementById('fTmPhotoInput').addEventListener('change', async e => {
+      try { draftTmPhoto = await compressImg(e.target.files[0]); document.getElementById('fTmPhotoImg').src = draftTmPhoto; document.getElementById('fTmPhotoEmpty').classList.add('hidden'); document.getElementById('fTmPhotoPreviewBox').classList.remove('hidden'); } catch {}
+    });
+    document.getElementById('fBackupImportInput').addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const p = JSON.parse(ev.target.result), st = p.state || p;
+          if (!st || !Array.isArray(st.habits)) return toast('無効なJSONです');
+          pendingBackup = { state: st, photos: p.photos || {} };
+          document.getElementById('backupConfirmSummary').textContent = `習慣 ${st.habits.length}件・記録 ${(st.logs || []).length}件・写真 ${Object.keys(pendingBackup.photos).length}枚を復元しますか？`;
+          document.getElementById('backupConfirmBox').classList.remove('hidden');
+        } catch { toast('読み込み失敗'); }
+      };
+      r.readAsText(f);
+    });
+
+    (function initTreeDrag() {
+      const vp = document.getElementById('treeViewport'); if (!vp) return;
+      const move = (cx, cy) => {
+        if (!tree.drag) return;
+        const dx = cx - tree.sx, dy = cy - tree.sy;
+        if (Math.hypot(dx, dy) > 5) tree.moved = true;
+        const now = performance.now(), dt = Math.max(8, now - tree.lt);
+        tree.vx = ((cx - tree.lx) / dt) * 16; tree.vy = ((cy - tree.ly) / dt) * 16;
+        tree.lx = cx; tree.ly = cy; tree.lt = now;
+        tree.x = tree.ox + dx; tree.y = tree.oy + dy;
+        document.getElementById('treeStage').style.transform = `translate3d(${tree.x}px,${tree.y}px,0) scale(${tree.scale})`;
+      };
+      const end = () => {
+        if (!tree.drag) return;
+        tree.drag = false;
+        const step = () => {
+          tree.vx *= 0.91; tree.vy *= 0.91;
+          if (Math.hypot(tree.vx, tree.vy) < 0.25) return;
+          tree.x += tree.vx; tree.y += tree.vy;
+          document.getElementById('treeStage').style.transform = `translate3d(${tree.x}px,${tree.y}px,0) scale(${tree.scale})`;
+          tree.raf = requestAnimationFrame(step);
+        };
+        if (tree.moved) tree.raf = requestAnimationFrame(step);
+      };
+      vp.addEventListener('mousedown', e => { cancelAnimationFrame(tree.raf); tree.drag = true; tree.moved = false; tree.sx = tree.lx = e.clientX; tree.sy = tree.ly = e.clientY; tree.ox = tree.x; tree.oy = tree.y; tree.lt = performance.now(); });
+      window.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+      window.addEventListener('mouseup', end);
+      vp.addEventListener('touchstart', e => { if (e.touches.length === 1) { cancelAnimationFrame(tree.raf); tree.drag = true; tree.moved = false; tree.sx = tree.lx = e.touches[0].clientX; tree.sy = tree.ly = e.touches[0].clientY; tree.ox = tree.x; tree.oy = tree.y; tree.lt = performance.now(); } }, { passive: true });
+      vp.addEventListener('touchmove', e => { if (e.touches.length === 1 && tree.drag) { e.preventDefault(); move(e.touches[0].clientX, e.touches[0].clientY); } }, { passive: false });
+      vp.addEventListener('touchend', end);
+      vp.addEventListener('click', async e => {
+        if (tree.moved) { tree.moved = false; return; }
+        const n = e.target.closest('[data-tn]'); if (!n) return;
+        const { nt, gid, mid, sid } = n.dataset;
+        if (nt === 'small') {
+          const g = state.goals.find(x => x.id === gid), m = g && g.mediumGoals.find(x => x.id === mid), s = m && m.smallGoals.find(x => x.id === sid);
+          if (s) { s.done = !s.done; await save(); render(); }
+        }
+      });
+    })();
+
+    (async function boot() {
+      initPWA();
+      applyTheme();
+      await openDB();
+      const saved = await idbGet();
+      if (saved) {
+        await idbLoadPhotos();
+        state = { ...defaultData(), ...saved, pair: { ...defaultData().pair, ...(saved.pair || {}) } };
+      } else {
+        try {
+          const leg = JSON.parse(localStorage.getItem(LEGACY_LS));
+          if (leg && typeof leg === 'object') { state = { ...defaultData(), ...leg }; await save(); }
+        } catch {}
+      }
+      try {
+        const p = new URLSearchParams(location.search);
+        if (p.get('steps')) { await addSteps(p.get('steps'), p.get('habit'), p.get('minutes')); history.replaceState({}, '', location.pathname); }
+      } catch {}
+      render();
+    })();
+  </script>
+</body>
+</html>
