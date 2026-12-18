@@ -959,6 +959,7 @@
     const photoCache = new Map();
     let pendingBackup = null;
     let fbPollTimer = null;
+    let pendingRemoveMemberId = null;
 
     // 28種類のカスタムSVGアイコン
     const HABIT_ICONS = [
@@ -1123,12 +1124,22 @@
       return u;
     }
 
+    function toArray(val) {
+      if (Array.isArray(val)) return val.filter(Boolean);
+      if (val && typeof val === 'object') return Object.values(val).filter(Boolean);
+      return [];
+    }
+
     function ensureMyMember() {
-      if (!state.group) state.group = { roomId: genRoomId(), myMemberId: genMemberId(), myName: 'あなた', myColor: MEMBER_COLORS[0], members: [], firebaseUrl: '' };
+      if (!state.group) state.group = { roomId: genRoomId(), myMemberId: genMemberId(), myName: 'あなた', myColor: MEMBER_COLORS[0], members: [], removedMembers: [], firebaseUrl: '' };
       if (!state.group.myMemberId) state.group.myMemberId = genMemberId();
       if (!state.group.myName) state.group.myName = 'あなた';
       if (!state.group.myColor) state.group.myColor = MEMBER_COLORS[0];
       if (!Array.isArray(state.group.members)) state.group.members = [];
+      if (!Array.isArray(state.group.removedMembers)) state.group.removedMembers = [];
+
+      const removedSet = new Set(state.group.removedMembers);
+      state.group.members = state.group.members.filter(m => m && m.id && (!removedSet.has(m.id) || m.id === state.group.myMemberId));
 
       const meIdx = state.group.members.findIndex(m => m.id === state.group.myMemberId);
       const meObj = { id: state.group.myMemberId, name: state.group.myName, color: state.group.myColor };
@@ -1163,7 +1174,7 @@
       ensureMyMember();
       const roomId = state.group.roomId || 'default-room';
 
-      let remoteMembers = [], remoteLogs = [], remoteRedemptions = [];
+      let remoteMembers = [], remoteLogs = [], remoteRedemptions = [], remoteDeletedIds = [];
       try {
         const gRes = await fetch(`${base}/rooms/${encodeURIComponent(roomId)}.json`);
         if (gRes.ok) {
@@ -1172,9 +1183,14 @@
             if (Array.isArray(existing.members)) remoteMembers = existing.members;
             if (Array.isArray(existing.sharedLogs)) remoteLogs = existing.sharedLogs;
             if (Array.isArray(existing.sharedRedemptions)) remoteRedemptions = existing.sharedRedemptions;
+            if (Array.isArray(existing.deletedLogIds)) remoteDeletedIds = existing.deletedLogIds;
           }
         }
       } catch {}
+
+      const delSet = new Set([...(state.deletedLogIds || []), ...remoteDeletedIds]);
+      const mergedDeletedIds = Array.from(delSet).slice(-200);
+      state.deletedLogIds = mergedDeletedIds;
 
       const memberMap = new Map();
       remoteMembers.forEach(m => { if (m && m.id) memberMap.set(m.id, m); });
@@ -1183,6 +1199,7 @@
       state.group.members = mergedMembers;
 
       const localSharedLogs = state.logs.filter(l => {
+        if (delSet.has(l.id)) return false;
         const sp = getLogSplitPts(l);
         const h = state.habits.find(x => x.id === l.habitId);
         return sp.pair > 0 || isSharedPhoto(l) || (h && h.shareCal !== false && h.wallet === 'pair');
@@ -1193,8 +1210,8 @@
         photo: isSharedPhoto(l) ? getPhoto(l) : null
       }));
       const logMap = new Map();
-      remoteLogs.forEach(l => { if (l && l.id) logMap.set(l.id, l); });
-      localSharedLogs.forEach(l => { if (l && l.id) logMap.set(l.id, l); });
+      remoteLogs.forEach(l => { if (l && l.id && !delSet.has(l.id)) logMap.set(l.id, l); });
+      localSharedLogs.forEach(l => { if (l && l.id && !delSet.has(l.id)) logMap.set(l.id, l); });
       const mergedLogs = Array.from(logMap.values()).slice(0, 80);
 
       const redMap = new Map();
@@ -1205,7 +1222,13 @@
       await fetch(`${base}/rooms/${encodeURIComponent(roomId)}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updatedAt: Date.now(), members: mergedMembers, sharedLogs: mergedLogs, sharedRedemptions: mergedRedemptions })
+        body: JSON.stringify({
+          updatedAt: Date.now(),
+          members: mergedMembers,
+          sharedLogs: mergedLogs,
+          sharedRedemptions: mergedRedemptions,
+          deletedLogIds: mergedDeletedIds
+        })
       });
     }
 
@@ -1220,6 +1243,16 @@
         const data = await res.json();
         if (!data) return false;
         let changed = false;
+
+        if (Array.isArray(data.deletedLogIds)) {
+          const delSet = new Set([...(state.deletedLogIds || []), ...data.deletedLogIds]);
+          state.deletedLogIds = Array.from(delSet).slice(-200);
+          const beforeLen = state.logs.length;
+          state.logs = state.logs.filter(l => !delSet.has(l.id));
+          if (state.logs.length !== beforeLen) changed = true;
+        }
+        const delSet = new Set(state.deletedLogIds || []);
+
         if (Array.isArray(data.members)) {
           const curMap = new Map(state.group.members.map(m => [m.id, m]));
           data.members.forEach(m => {
@@ -1233,7 +1266,7 @@
         if (Array.isArray(data.sharedLogs)) {
           const localIds = new Set(state.logs.map(l => l.id));
           for (const rl of data.sharedLogs) {
-            if (rl && rl.id && !localIds.has(rl.id)) {
+            if (rl && rl.id && !localIds.has(rl.id) && !delSet.has(rl.id)) {
               const whoId = rl.who || ('ext_' + (rl.whoName || 'member'));
               if (!state.group.members.some(m => m.id === whoId) && rl.whoName) {
                 state.group.members.push({ id: whoId, name: rl.whoName, color: MEMBER_COLORS[state.group.members.length % MEMBER_COLORS.length] });
@@ -1372,6 +1405,7 @@
           myName: 'あなた',
           myColor: MEMBER_COLORS[0],
           members: [{ id: myId, name: 'あなた', color: MEMBER_COLORS[0] }],
+          removedMembers: [],
           firebaseUrl: ''
         },
         habits: [
@@ -1395,7 +1429,8 @@
           { id: 'tr1', title: 'カフェ・ディナーご褒美', icon: 'bag', wallet: 'pair', steps: [{ id: 'ts1', cost: 20, label: 'スペシャルティコーヒー＆スイーツ' }, { id: 'ts2', cost: 60, label: 'みんなでディナー' }] }
         ],
         rewards: [{ id: 'r1', title: '週末にカフェで読書タイム', cost: 25, icon: 'bag', wallet: 'solo' }],
-        redemptions: []
+        redemptions: [],
+        deletedLogIds: []
       };
     }
 
@@ -1948,6 +1983,9 @@
       const members = ws.pair.byMember || [];
       document.getElementById('groupMemberCountBadge').textContent = `${members.length}人参加中`;
 
+      const pendingTarget = pendingRemoveMemberId ? members.find(m => !m.isMe && m.id === pendingRemoveMemberId) : null;
+      if (!pendingTarget) pendingRemoveMemberId = null;
+
       const totM = Math.max(1, members.reduce((a, b) => a + b.pts, 0));
       document.getElementById('groupMembersBox').innerHTML = `
         <div class="w-full h-2.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden flex">
@@ -1956,9 +1994,16 @@
         <div class="flex flex-wrap gap-1.5 pt-0.5">
           ${members.map(m => m.isMe
             ? `<button type="button" data-act="open-edit-me" class="nowrap inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-xl t-card border border-emerald-500/40 active:scale-95"><span class="w-2.5 h-2.5 rounded-full" style="background:${m.color}"></span>${esc(m.name)} (自分): <b>${m.pts}pt</b> <span class="text-[10px] text-zinc-400">✎</span></button>`
-            : `<span class="nowrap inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-xl t-card border"><span class="w-2.5 h-2.5 rounded-full" style="background:${m.color}"></span>${esc(m.name)}: <b>${m.pts}pt</b></span>`
+            : `<span class="nowrap inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-xl t-card border"><span class="w-2.5 h-2.5 rounded-full" style="background:${m.color}"></span>${esc(m.name)}: <b>${m.pts}pt</b><button type="button" data-act="ask-remove-member" data-mid="${esc(m.id)}" aria-label="メンバー削除" class="ml-0.5 w-4 h-4 rounded-full bg-zinc-200/80 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-rose-400 flex items-center justify-center text-[10px] leading-none active:scale-95">✕</button></span>`
           ).join('')}
         </div>
+        ${pendingTarget ? `<div class="p-2.5 rounded-xl bg-rose-950/75 border border-rose-700/70 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-rose-200">「${esc(pendingTarget.name)}」をグループから削除しますか？</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-act="confirm-remove-member" data-mid="${esc(pendingTarget.id)}" class="nowrap px-2.5 h-7 rounded-lg bg-rose-600 text-[11px] font-bold text-white active:scale-95">削除する</button>
+            <button type="button" data-act="cancel-remove-member" class="nowrap px-2.5 h-7 rounded-lg bg-zinc-800 text-[11px] font-bold text-zinc-200 active:scale-95">キャンセル</button>
+          </div>
+        </div>` : ''}
       `;
 
       const shPhotos = state.logs.filter(isSharedPhoto);
@@ -2135,6 +2180,7 @@
         }
         state.group.myName = name;
         state.group.myColor = selJoinColor;
+        state.group.removedMembers = (state.group.removedMembers || []).filter(id => id !== state.group.myMemberId);
         ensureMyMember();
         pendingInviteData = null;
         await save(false);
@@ -2143,6 +2189,26 @@
         await pullFirebaseRoom(true);
         render();
         toast(`「${name}」としてグループに参加しました！`);
+      }
+      else if (act === 'ask-remove-member') {
+        pendingRemoveMemberId = btn.dataset.mid || null;
+        renderRewards(getWallets());
+      }
+      else if (act === 'cancel-remove-member') {
+        pendingRemoveMemberId = null;
+        renderRewards(getWallets());
+      }
+      else if (act === 'confirm-remove-member') {
+        const targetId = btn.dataset.mid;
+        if (!targetId || targetId === state.group.myMemberId) return;
+        const targetMember = (state.group.members || []).find(m => m.id === targetId);
+        if (!Array.isArray(state.group.removedMembers)) state.group.removedMembers = [];
+        if (!state.group.removedMembers.includes(targetId)) state.group.removedMembers.push(targetId);
+        state.group.members = (state.group.members || []).filter(m => m.id !== targetId);
+        pendingRemoveMemberId = null;
+        await save(false);
+        render();
+        toast(`「${targetMember ? targetMember.name : 'メンバー'}」を削除しました`);
       }
       else if (act === 'open-edit-me') {
         ensureMyMember();
@@ -2170,7 +2236,9 @@
       }
       else if (act === 'leave-group') {
         state.group.roomId = genRoomId();
+        state.group.removedMembers = [];
         state.group.members = [{ id: state.group.myMemberId, name: state.group.myName, color: state.group.myColor }];
+        pendingRemoveMemberId = null;
         await save(true);
         startFirebasePolling();
         closeModal();
@@ -2186,7 +2254,9 @@
           try { await fetch(`${base}/rooms/${encodeURIComponent(oldRoom)}.json`, { method: 'DELETE' }); } catch {}
         }
         state.group.roomId = genRoomId();
+        state.group.removedMembers = [];
         state.group.members = [{ id: state.group.myMemberId, name: state.group.myName, color: state.group.myColor }];
+        pendingRemoveMemberId = null;
         document.getElementById('disbandConfirmBox').classList.add('hidden');
         await save(true);
         startFirebasePolling();
@@ -2325,8 +2395,14 @@
         toast(`共有+${alloc.pair}pt / 個人+${alloc.solo}pt 記録しました`);
       }
       else if (act === 'del-log') {
-        const l = state.logs.find(x => x.id === btn.dataset.id); if (l && l.photoId) await idbDelPhoto(l.photoId);
-        state.logs = state.logs.filter(x => x.id !== btn.dataset.id); await save(); render();
+        const delId = btn.dataset.id;
+        const l = state.logs.find(x => x.id === delId);
+        if (l && l.photoId) await idbDelPhoto(l.photoId);
+        if (!Array.isArray(state.deletedLogIds)) state.deletedLogIds = [];
+        if (!state.deletedLogIds.includes(delId)) state.deletedLogIds.push(delId);
+        state.logs = state.logs.filter(x => x.id !== delId);
+        await save();
+        render();
       }
       else if (act === 'open-timer') {
         if (!state.habits.length) return toast('先に習慣を追加してください');
@@ -2446,9 +2522,11 @@
         openModal('m-pair-sync');
       }
       else if (act === 'copy-invite-url') {
+        ensureMyMember();
         const inp = document.getElementById('fInviteUrlBox');
         inp.select();
         document.execCommand('copy');
+        pushFirebaseRoom().catch(() => {});
         toast('招待リンクをコピーしました！LINE等で送ってください');
       }
       else if (act === 'save-firebase-url') {
